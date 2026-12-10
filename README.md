@@ -4,7 +4,7 @@
 
 A free, open-source document scanner for Android, part of [Plainwright](https://plainwright.app): everyday apps with no ads, no paywalls and no account.
 
-> **Status: in development, version 0.0.1.** There is no release yet. The features below are the plan for Plainwright 1.0 and may change before release.
+> **Status: in development, version 0.0.3.** There is no release yet. Scanning with the camera (one page or a batch), importing photos, cropping, four filters, search and sort, the Trash, and sharing as PDF or JPG work. The features below are the plan for Plainwright 1.0 and may change before release.
 > To hear when it's out, join the list at [plainwright.app](https://plainwright.app/#join).
 
 ScanWright turns paper into clean PDFs with your camera. It finds the page edges, straightens the page and makes the text easy to read. It also reads the text on the page, so you can search your scans later.
@@ -15,7 +15,7 @@ It's an alternative to apps like CamScanner, Adobe Scan.
 
 - Finds page edges by itself; drag the corners to fix them
 - Documents with as many pages as you need
-- Four filters: Original, Grayscale, Black and white, Clean
+- Four filters: Original, Enhanced, Grayscale, Black and white
 - Import photos you already took
 - Text recognition, so every scan is searchable
 - Folders to keep scans tidy
@@ -45,6 +45,11 @@ On Windows use `gradlew.bat assembleDebug`. The app is written to `app/build/out
 If you cloned without `--recursive`, run `git submodule update --init` first.
 
 Every push and pull request is also built on GitHub Actions; the debug APK is attached to each run.
+
+## How it should feel
+
+ScanWright should feel familiar to anyone coming from CamScanner or Adobe Scan: the camera button is where your thumb expects it.
+[docs/FEEL.md](docs/FEEL.md) lists what we keep, what we leave out on purpose, and how that page was written without copying anyone.
 
 ## What changed
 

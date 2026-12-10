@@ -1,0 +1,219 @@
+package app.plainwright.scan.ui
+
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
+import app.plainwright.scan.R
+import app.plainwright.scan.image.Images
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** A picture file loaded in the background, no larger than [maxSide]. Null while it loads or if it is missing. */
+@Composable
+fun rememberFileBitmap(file: File, maxSide: Int): State<ImageBitmap?> =
+    produceState<ImageBitmap?>(null, file.path, maxSide) {
+        value = withContext(Dispatchers.IO) { runCatching { Images.decodeFile(file, maxSide)?.asImageBitmap() }.getOrNull() }
+    }
+
+/** An icon with a short label under it, for the toolbars along the bottom of the scan screens. */
+@Composable
+fun ToolButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: Color = LocalContentColor.current,
+) {
+    val color = if (enabled) tint else tint.copy(alpha = 0.38f)
+    Column(
+        modifier = modifier
+            .widthIn(min = 64.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = color, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun EmptyState(title: String, body: String?, modifier: Modifier = Modifier) {
+    Column(modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        if (body != null) {
+            Text(
+                body,
+                modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Asks before a scan in progress is thrown away. */
+@Composable
+fun DiscardDialog(pages: Int, onDiscard: () -> Unit, onKeep: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text(stringResource(R.string.discard_title)) },
+        text = { Text(pluralStringResource(R.plurals.discard_body, pages, pages)) },
+        confirmButton = {
+            TextButton(onClick = onDiscard) { Text(stringResource(R.string.discard), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onKeep) { Text(stringResource(R.string.keep_scanning)) } },
+    )
+}
+
+@Composable
+fun RenameDialog(current: String, onRename: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(current, TextRange(0, current.length)))
+    }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.rename)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.name)) },
+                modifier = Modifier.focusRequester(focus),
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = text.text.isNotBlank(), onClick = { onRename(text.text) }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Opens Android's share sheet for a PDF made by [DocumentsViewModel.pdfForSharing]. */
+fun sharePdf(context: Context, uri: Uri, title: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "application/pdf"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, title)
+        clipData = ClipData.newRawUri(title, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.share_pdf)))
+}
+
+/** Opens Android's share sheet for page pictures made by [DocumentsViewModel.picturesForSharing]. */
+fun sharePictures(context: Context, uris: List<Uri>, title: String) {
+    if (uris.isEmpty()) return
+    val send = if (uris.size == 1) {
+        Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+    } else {
+        Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+    }.apply {
+        type = "image/jpeg"
+        putExtra(Intent.EXTRA_SUBJECT, title)
+        clipData = ClipData.newRawUri(title, uris[0]).also { clip -> uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) } }
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.share)))
+}
+
+enum class ShareAs { PDF, PICTURES }
+
+/** Asks how to share a scan: as one PDF, or as JPG pictures, one per page. */
+@Composable
+fun ShareChoiceDialog(pageCount: Int, onChoose: (ShareAs) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.share_as)) },
+        text = {
+            Column {
+                ChoiceRow(Icons.Outlined.PictureAsPdf, stringResource(R.string.share_as_pdf), stringResource(R.string.share_as_pdf_detail)) {
+                    onChoose(ShareAs.PDF)
+                }
+                ChoiceRow(
+                    Icons.Outlined.Image,
+                    stringResource(R.string.share_as_pictures),
+                    pluralStringResource(R.plurals.share_as_pictures_detail, pageCount, pageCount),
+                ) { onChoose(ShareAs.PICTURES) }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun ChoiceRow(icon: ImageVector, title: String, detail: String, onClick: () -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.padding(start = 16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Makes the PDF or pictures and opens the share sheet. False if they couldn't be made. */
+suspend fun shareScan(context: Context, vm: DocumentsViewModel, document: app.plainwright.scan.data.ScanDocument, how: ShareAs): Boolean =
+    runCatching {
+        when (how) {
+            ShareAs.PDF -> sharePdf(context, vm.pdfForSharing(document), document.name)
+            ShareAs.PICTURES -> sharePictures(context, vm.picturesForSharing(document), document.name)
+        }
+    }.isSuccess

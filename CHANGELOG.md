@@ -3,6 +3,53 @@
 Everything added, changed or removed in ScanWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.0.3] - 2026-12-10
+
+A "feels like home" pass, checked against screenshots of CamScanner and Adobe Scan.
+
+### Added
+- Camera: a Single or Batch switch above the shutter. Single (the default) goes straight to the corners after each
+  photo; Batch keeps the camera open for page after page. The choice is remembered.
+- Camera: a ⋮ menu with grid lines over the picture, to help line the page up.
+- Scans list: "All" with the number of scans above the list, a sort button with six orders (last changed, date made
+  or name, either way round) and a button to switch between list and grid. Both choices are remembered.
+- Search scans by name from the top bar.
+- A fourth look for pages, Enhanced: brighter paper and darker ink, colours kept.
+- Share asks how: as one PDF, or as JPG pictures, one per page.
+
+### Changed
+- New scans are named after the day and time, like "Scan 10 Dec 2026 18.34", so scans made the same day no longer need
+  a number.
+- Filters are shown as small previews of the page, in the order Original, Enhanced, Grayscale, Black and white.
+- The shutter is a white circle inside a teal ring, and the gallery button now says Import.
+- docs/FEEL.md rewritten from the screenshots: what each point is based on, and which version matches it.
+
+### Permissions
+- Camera only, as in 0.0.2. Still no internet access.
+
+## [0.0.2] - 2026-12-10
+
+### Added
+- Scanning with the camera: a big round shutter at the bottom, flash off, automatic or on, and several pages in a row
+  with a page counter and the last page shown at the bottom right.
+- Import photos you already took, through the system photo picker, from the home screen or the camera.
+- Review before saving: drag four round handles onto the page corners and the page is straightened.
+  Rotate, retake or delete any page, or add more.
+- Three looks for each page: Original, Grayscale, Black and white. One tap uses the same look on every page.
+- Scans saved on the phone, newest first, each with its first page, name, page count and date.
+  New scans are named after the day, like "Scan 10 Dec 2026".
+- Open a scan to see its pages. Share it as a PDF through Android's share menu, or save the PDF to a folder you choose.
+- Rename a scan. Delete moves it to the Trash, with Undo straight away.
+- Trash: scans stay 30 days, then are deleted for good. Restore one, delete one now, or empty the Trash.
+- docs/FEEL.md: how ScanWright should feel to people coming from CamScanner and Adobe Scan, written clean-room.
+
+### Not yet
+- Finding page edges by itself. The corners start a little inside the photo's edges; drag them onto the page.
+
+### Permissions
+- Camera, asked the first time you tap the camera button. If you say no, ScanWright explains why it needs it and
+  you can still import photos. ScanWright still never asks for internet access.
+
 ## [0.0.1] - 2026-12-10
 
 ### Added
