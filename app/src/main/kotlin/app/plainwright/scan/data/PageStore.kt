@@ -6,12 +6,12 @@ import java.io.File
 /**
  * Where the pictures live, all inside the app's own storage:
  * saved pages in `files/documents/<id>/`, photos of a scan in progress in `cache/session/`,
- * and PDFs made for sharing in `cache/pdf/`.
+ * and PDFs and pictures made for sharing in `cache/share/`.
  */
 class PageStore(context: Context) {
     private val documents = File(context.filesDir, "documents")
     val session = File(context.cacheDir, "session")
-    val pdfs = File(context.cacheDir, "pdf")
+    val shared = File(context.cacheDir, "share")
 
     fun folder(id: String) = File(documents, id)
 

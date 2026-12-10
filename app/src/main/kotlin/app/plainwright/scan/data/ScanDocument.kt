@@ -29,7 +29,7 @@ data class ScanDocument(
 
 @Dao
 interface DocumentDao {
-    @Query("SELECT * FROM documents WHERE deletedAt IS NULL ORDER BY createdAt DESC")
+    @Query("SELECT * FROM documents WHERE deletedAt IS NULL")
     fun observeDocuments(): Flow<List<ScanDocument>>
 
     @Query("SELECT * FROM documents WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")

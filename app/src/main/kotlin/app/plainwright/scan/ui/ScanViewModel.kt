@@ -24,6 +24,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
+private const val FILTER_PREVIEW_SIDE = 240
+
 /** One page of the scan in progress: the upright photo, where its corners are, and its filter. */
 data class DraftPage(
     val id: String,
@@ -39,6 +41,24 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     private val sw = app as ScanWrightApp
     private val dao = sw.database.documents()
     private val store = sw.store
+    private val settings = sw.settings
+
+    /** Batch keeps the camera open for page after page; Single goes to the corners after each photo. */
+    private val _batch = MutableStateFlow(settings.batch)
+    val batch: StateFlow<Boolean> = _batch.asStateFlow()
+
+    private val _grid = MutableStateFlow(settings.grid)
+    val grid: StateFlow<Boolean> = _grid.asStateFlow()
+
+    fun setBatch(value: Boolean) {
+        _batch.value = value
+        settings.batch = value
+    }
+
+    fun setGrid(value: Boolean) {
+        _grid.value = value
+        settings.grid = value
+    }
 
     private val _pages = MutableStateFlow<List<DraftPage>>(emptyList())
     val pages: StateFlow<List<DraftPage>> = _pages.asStateFlow()
@@ -154,6 +174,12 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun result(page: DraftPage): Bitmap? = cached("result:${page.id}:${page.version}:${page.quad}:${page.filter}") {
         photo(page)?.let { Images.finish(it, page.quad, page.filter, Images.PREVIEW_SIDE) }
     }
+
+    /** A small picture of the page with [filter], for the filter tiles. */
+    suspend fun filterPreview(page: DraftPage, filter: PageFilter): Bitmap? =
+        cached("filter:${page.id}:${page.version}:${page.quad}:$filter") {
+            photo(page)?.let { Images.finish(it, page.quad, filter, FILTER_PREVIEW_SIDE) }
+        }
 
     private suspend fun cached(key: String, make: suspend () -> Bitmap?): Bitmap? {
         cache.get(key)?.let { return it }

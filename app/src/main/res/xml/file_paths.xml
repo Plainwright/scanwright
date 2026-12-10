@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only PDFs made for sharing can be handed to other apps; saved pages stay private. -->
+<!-- Only copies made for sharing can be handed to other apps; saved pages stay private. -->
 <paths>
-    <cache-path name="pdf" path="pdf/" />
+    <cache-path name="share" path="share/" />
 </paths>

@@ -19,12 +19,33 @@
     <string name="about_app">About ScanWright</string>
     <string name="empty_title">No scans yet</string>
     <string name="empty_body">Tap the camera button to scan a page, or import photos you already took. Everything stays on this phone.</string>
+    <string name="all_count">All (%1$d)</string>
+    <string name="search">Search</string>
+    <string name="search_hint">Search scans</string>
+    <string name="close_search">Close search</string>
+    <string name="clear_search">Clear search</string>
+    <string name="no_results">No scans called “%1$s”</string>
+    <string name="sort">Sort</string>
+    <string name="sort_by">Sort by</string>
+    <string name="sort_edited_newest">Last changed, newest first</string>
+    <string name="sort_edited_oldest">Last changed, oldest first</string>
+    <string name="sort_created_newest">Date made, newest first</string>
+    <string name="sort_created_oldest">Date made, oldest first</string>
+    <string name="sort_name_a_to_z">Name, A to Z</string>
+    <string name="sort_name_z_to_a">Name, Z to A</string>
+    <string name="show_grid">Show as grid</string>
+    <string name="show_list">Show as list</string>
     <string name="moved_to_trash">Scan moved to the Trash</string>
     <string name="undo">Undo</string>
 
     <!-- Camera -->
     <string name="close">Close</string>
     <string name="take_photo">Take photo</string>
+    <string name="import_short">Import</string>
+    <string name="single">Single</string>
+    <string name="batch">Batch</string>
+    <string name="camera_options">Camera options</string>
+    <string name="grid_lines">Grid lines</string>
     <string name="flash_off">Flash off</string>
     <string name="flash_auto">Flash automatic</string>
     <string name="flash_on">Flash on</string>
@@ -54,6 +75,7 @@
     <string name="delete">Delete</string>
     <string name="add_page">Add page</string>
     <string name="filter_original">Original</string>
+    <string name="filter_enhanced">Enhanced</string>
     <string name="filter_grayscale">Grayscale</string>
     <string name="filter_black_and_white">Black and white</string>
     <string name="apply_to_all">Use %1$s on every page</string>
@@ -72,6 +94,15 @@
     <!-- One scan -->
     <string name="share">Share</string>
     <string name="share_pdf">Share as PDF</string>
+    <string name="share_as">Share as</string>
+    <string name="share_as_pdf">PDF</string>
+    <string name="share_as_pdf_detail">All pages in one file</string>
+    <string name="share_as_pictures">Pictures (JPG)</string>
+    <plurals name="share_as_pictures_detail">
+        <item quantity="one">%d picture</item>
+        <item quantity="other">One picture per page, %d in all</item>
+    </plurals>
+    <string name="share_failed">Couldn’t get the scan ready to share. Try again.</string>
     <string name="save_pdf">Save PDF</string>
     <string name="pdf_saved">PDF saved</string>
     <string name="pdf_save_failed">Couldn’t make the PDF. Try again.</string>

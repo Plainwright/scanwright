@@ -8,14 +8,20 @@ import java.util.Locale
 /** Names for new scans and their PDF files. */
 object Naming {
     private val dayFormat = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US)
+    private val timeFormat = DateTimeFormatter.ofPattern("HH.mm", Locale.US)
 
     /** The date the way a scan's name shows it: "10 Dec 2026". */
     fun day(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
         dayFormat.format(Instant.ofEpochMilli(millis).atZone(zone))
 
-    /** "Scan 10 Dec 2026", or "Scan 10 Dec 2026 (2)" when that name is already taken. */
+    /**
+     * "Scan 10 Dec 2026 18.34": the day and time, so scans made the same day still have different names.
+     * A dot, not a colon, between hour and minute, because the name also becomes the PDF's file name.
+     * Gets " (2)" and up if the name is somehow taken already.
+     */
     fun newScanName(millis: Long, existing: Collection<String>, zone: ZoneId = ZoneId.systemDefault()): String {
-        val base = "Scan ${day(millis, zone)}"
+        val at = Instant.ofEpochMilli(millis).atZone(zone)
+        val base = "Scan ${dayFormat.format(at)} ${timeFormat.format(at)}"
         if (base !in existing) return base
         var n = 2
         while ("$base ($n)" in existing) n++
@@ -23,9 +29,15 @@ object Naming {
     }
 
     /** A file name for the PDF: the scan's name without characters file systems refuse, ending in .pdf. */
-    fun pdfFileName(name: String): String {
+    fun pdfFileName(name: String): String = safe(name) + ".pdf"
+
+    /** A file name for one page shared as a picture: "Name.jpg" for one page, "Name 2.jpg" for page 2 of several. */
+    fun pictureFileName(name: String, page: Int, pageCount: Int): String =
+        safe(name) + (if (pageCount > 1) " $page" else "") + ".jpg"
+
+    private fun safe(name: String): String {
         val clean = name.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").trim().trim('.').take(100).trim()
-        return (clean.ifEmpty { "Scan" }) + ".pdf"
+        return clean.ifEmpty { "Scan" }
     }
 }
 

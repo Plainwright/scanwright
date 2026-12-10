@@ -11,20 +11,21 @@ class NamingTest {
     private val now = at("2026-12-10", 9)
 
     @Test
-    fun scansAreNamedAfterTheDay() {
-        assertEquals("Scan 10 Dec 2026", Naming.newScanName(now, emptyList(), zone))
-        assertEquals("Scan 1 Sep 2026", Naming.newScanName(at("2026-09-01"), emptyList(), zone))
+    fun scansAreNamedAfterTheDayAndTime() {
+        assertEquals("Scan 10 Dec 2026 09.00", Naming.newScanName(now, emptyList(), zone))
+        assertEquals("Scan 1 Sep 2026 18.34", Naming.newScanName(at("2026-09-01", 18) + 34 * 60_000, emptyList(), zone))
+        assertEquals("10 Dec 2026", Naming.day(now, zone))
     }
 
     @Test
-    fun aSecondScanTheSameDayGetsANumber() {
-        assertEquals("Scan 10 Dec 2026 (2)", Naming.newScanName(now, listOf("Scan 10 Dec 2026"), zone))
+    fun aSecondScanInTheSameMinuteGetsANumber() {
+        assertEquals("Scan 10 Dec 2026 09.00 (2)", Naming.newScanName(now, listOf("Scan 10 Dec 2026 09.00"), zone))
         assertEquals(
-            "Scan 10 Dec 2026 (4)",
-            Naming.newScanName(now, listOf("Scan 10 Dec 2026", "Scan 10 Dec 2026 (2)", "Scan 10 Dec 2026 (3)", "Other"), zone),
+            "Scan 10 Dec 2026 09.00 (3)",
+            Naming.newScanName(now, listOf("Scan 10 Dec 2026 09.00", "Scan 10 Dec 2026 09.00 (2)", "Other"), zone),
         )
         // A renamed scan frees its old name.
-        assertEquals("Scan 10 Dec 2026", Naming.newScanName(now, listOf("Tax return", "Scan 10 Dec 2026 (2)"), zone))
+        assertEquals("Scan 10 Dec 2026 09.00", Naming.newScanName(now, listOf("Tax return"), zone))
     }
 
     @Test
@@ -33,6 +34,13 @@ class NamingTest {
         assertEquals("Invoice 3_4 _draft_.pdf", Naming.pdfFileName("Invoice 3/4 \"draft\""))
         assertEquals("Scan.pdf", Naming.pdfFileName("  ...  "))
         assertEquals("Scan.pdf", Naming.pdfFileName(""))
+    }
+
+    @Test
+    fun picturesAreNumberedOnlyWhenThereAreSeveral() {
+        assertEquals("Receipt.jpg", Naming.pictureFileName("Receipt", 1, 1))
+        assertEquals("Contract 2.jpg", Naming.pictureFileName("Contract", 2, 3))
+        assertEquals("a_b 1.jpg", Naming.pictureFileName("a/b", 1, 2))
     }
 
     @Test

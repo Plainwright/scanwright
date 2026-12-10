@@ -12,6 +12,14 @@ import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Grid3x3
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Switch
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.selected
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -96,6 +104,9 @@ fun CameraScreen(
     val pending by vm.pending.collectAsStateWithLifecycle()
     val retakeIndex by vm.retakeIndex.collectAsStateWithLifecycle()
     val count = pages.size + pending
+    val batch by vm.batch.collectAsStateWithLifecycle()
+    val grid by vm.grid.collectAsStateWithLifecycle()
+    var menuOpen by remember { mutableStateOf(false) }
 
     var flash by rememberSaveable { mutableIntStateOf(ImageCapture.FLASH_MODE_OFF) }
     var hasFlash by remember { mutableStateOf(false) }
@@ -160,13 +171,14 @@ fun CameraScreen(
             blink.snapTo(0.8f)
             blink.animateTo(0f, tween(220))
         }
-        val retaking = retakeIndex != null
+        // Single: straight to the corners after each photo. Batch: keep the camera open.
+        val goToReview = retakeIndex != null || !batch
         capture.takePicture(
             ContextCompat.getMainExecutor(context),
             object : ImageCapture.OnImageCapturedCallback() {
                 override fun onCaptureSuccess(image: ImageProxy) {
                     vm.addCapture(image)
-                    if (retaking) onReview()
+                    if (goToReview) onReview()
                 }
 
                 override fun onError(exception: ImageCaptureException) {
@@ -178,7 +190,7 @@ fun CameraScreen(
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Column(Modifier.fillMaxSize()) {
-            // Top bar: close on the left, flash on the right.
+            // Top bar: close on the left; flash and more options on the right.
             Row(
                 modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -202,13 +214,25 @@ fun CameraScreen(
                     IconButton(onClick = { flash = flashModes[(flashModes.indexOf(flash) + 1) % flashModes.size] }) {
                         Icon(icon, contentDescription = stringResource(label), tint = Color.White)
                     }
-                } else {
-                    Box(Modifier.size(48.dp))
+                }
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.camera_options), tint = Color.White)
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.grid_lines)) },
+                            leadingIcon = { Icon(Icons.Outlined.Grid3x3, contentDescription = null) },
+                            trailingIcon = { Switch(checked = grid, onCheckedChange = null) },
+                            onClick = { vm.setGrid(!grid) },
+                        )
+                    }
                 }
             }
 
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+                if (grid) GridLines(Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = blink.value)))
                 if (cameraFailed) {
                     Text(
@@ -220,26 +244,27 @@ fun CameraScreen(
                 }
             }
 
+            if (retakeIndex == null) {
+                SingleBatchSwitch(
+                    batch = batch,
+                    onChange = vm::setBatch,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp),
+                )
+            }
+
             // Bottom bar: import on the left, shutter in the middle, pages on the right.
             Row(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 20.dp),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(width = 80.dp, height = 64.dp), contentAlignment = Alignment.Center) {
                     if (retakeIndex == null) {
-                        IconButton(onClick = onImport, modifier = Modifier.size(56.dp)) {
-                            Icon(
-                                Icons.Outlined.PhotoLibrary,
-                                contentDescription = stringResource(R.string.import_photos),
-                                tint = Color.White,
-                                modifier = Modifier.size(30.dp),
-                            )
-                        }
+                        ToolButton(Icons.Outlined.PhotoLibrary, stringResource(R.string.import_short), onImport, tint = Color.White)
                     }
                 }
                 Shutter(enabled = !cameraFailed, onClick = { shoot() })
-                Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(width = 80.dp, height = 64.dp), contentAlignment = Alignment.Center) {
                     if (count > 0 && retakeIndex == null) PagesButton(vm, pages.lastOrNull(), count, onReview)
                 }
             }
@@ -265,8 +290,8 @@ private fun Shutter(enabled: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(80.dp)
-            .border(4.dp, Color.White, CircleShape)
-            .padding(8.dp)
+            .border(4.dp, MaterialTheme.colorScheme.primary, CircleShape)
+            .padding(7.dp)
             .clip(CircleShape)
             .background(if (enabled) Color.White else Color.Gray)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -314,6 +339,45 @@ private fun PagesButton(vm: ScanViewModel, last: DraftPage?, count: Int, onClick
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
             )
+        }
+    }
+}
+
+/** Single or Batch, a small two-part switch just above the shutter. */
+@Composable
+private fun SingleBatchSwitch(batch: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, shape = CircleShape, color = Color.Black.copy(alpha = 0.55f), contentColor = Color.White) {
+        Row(Modifier.padding(3.dp)) {
+            listOf(false to R.string.single, true to R.string.batch).forEach { (value, label) ->
+                val chosen = batch == value
+                Surface(
+                    onClick = { onChange(value) },
+                    shape = CircleShape,
+                    color = if (chosen) Color.White.copy(alpha = 0.25f) else Color.Transparent,
+                    contentColor = Color.White,
+                    modifier = Modifier.semantics { selected = chosen },
+                ) {
+                    Text(
+                        stringResource(label),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Lines dividing the picture into thirds, to help line the page up straight. */
+@Composable
+private fun GridLines(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val c = Color.White.copy(alpha = 0.5f)
+        val w = 1.dp.toPx()
+        for (i in 1..2) {
+            drawLine(c, Offset(size.width * i / 3, 0f), Offset(size.width * i / 3, size.height), w)
+            drawLine(c, Offset(0f, size.height * i / 3), Offset(size.width, size.height * i / 3), w)
         }
     }
 }

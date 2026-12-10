@@ -66,4 +66,35 @@ class FiltersTest {
             assertEquals(Filters.WHITE, pixels[y * w + 4])
         }
     }
+
+    @Test
+    fun filtersAreListedInTheOrderTheRowShowsThem() {
+        assertEquals(
+            listOf(PageFilter.ORIGINAL, PageFilter.ENHANCED, PageFilter.GRAYSCALE, PageFilter.BLACK_AND_WHITE),
+            PageFilter.entries,
+        )
+    }
+
+    @Test
+    fun enhanceStretchesDimPaperToWhiteAndKeepsColour() {
+        // A dim page: paper at 160, ink at 40, and one bluish pixel in between.
+        val pixels = IntArray(100) { rgb(160, 160, 160) }
+        for (i in 0 until 10) pixels[i] = rgb(40, 40, 40)
+        pixels[50] = rgb(60, 80, 140)
+        Filters.apply(PageFilter.ENHANCED, pixels, 10, 10)
+        assertEquals(rgb(255, 255, 255), pixels[99])
+        assertEquals(rgb(0, 0, 0), pixels[0])
+        val r = (pixels[50] shr 16) and 0xFF
+        val b = pixels[50] and 0xFF
+        assertTrue("still more blue than red", b > r)
+        assertEquals((140 - 40) * 255 / 120, b)
+    }
+
+    @Test
+    fun enhanceLeavesAFlatPictureAlone() {
+        val pixels = IntArray(64) { rgb(120, 130, 125) }
+        val before = pixels.copyOf()
+        Filters.apply(PageFilter.ENHANCED, pixels, 8, 8)
+        assertArrayEquals(before, pixels)
+    }
 }

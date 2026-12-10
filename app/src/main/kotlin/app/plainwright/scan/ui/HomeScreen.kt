@@ -1,6 +1,29 @@
 package app.plainwright.scan.ui
 
 import androidx.compose.foundation.Image
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.ImeAction
+import app.plainwright.scan.model.SortOrder
+import app.plainwright.scan.model.ViewMode
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -68,7 +92,10 @@ import kotlinx.coroutines.launch
 /** Something the scans list announces once: a scan moved to the Trash, with Undo. */
 data class HomeMessage(val trashedId: String)
 
-/** The scans list, newest first, with the big round camera button at the bottom centre. */
+/**
+ * The scans list. Like the scanners people know: the count and sort and view buttons above the list,
+ * search in the top bar, and the big round camera button at the bottom.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -81,9 +108,16 @@ fun HomeScreen(
     onTrash: () -> Unit,
     onAbout: () -> Unit,
 ) {
-    val documents by vm.documents.collectAsStateWithLifecycle()
+    val all by vm.documents.collectAsStateWithLifecycle()
+    val shown by vm.shown.collectAsStateWithLifecycle()
+    val sort by vm.sort.collectAsStateWithLifecycle()
+    val view by vm.view.collectAsStateWithLifecycle()
+    val query by vm.query.collectAsStateWithLifecycle()
+    var searching by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
     var menuOpen by remember { mutableStateOf(false) }
+    var showSort by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
+    var sharing by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -106,39 +140,58 @@ fun HomeScreen(
         }
     }
 
+    BackHandler(enabled = searching) {
+        searching = false
+        vm.setQuery("")
+    }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.ExtraBold) },
-                actions = {
-                    IconButton(onClick = onImport) {
-                        Icon(Icons.Outlined.PhotoLibrary, contentDescription = stringResource(R.string.import_photos))
-                    }
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options))
+            if (searching) {
+                SearchBar(
+                    query = query,
+                    onQuery = vm::setQuery,
+                    onClose = {
+                        searching = false
+                        vm.setQuery("")
+                    },
+                )
+            } else {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.ExtraBold) },
+                    actions = {
+                        IconButton(onClick = { searching = true }) {
+                            Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.search))
                         }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.trash)) },
-                                leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    onTrash()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.about_app)) },
-                                leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    onAbout()
-                                },
-                            )
+                        IconButton(onClick = onImport) {
+                            Icon(Icons.Outlined.PhotoLibrary, contentDescription = stringResource(R.string.import_photos))
                         }
-                    }
-                },
-            )
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options))
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.trash)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+                                    onClick = {
+                                        menuOpen = false
+                                        onTrash()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.about_app)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                                    onClick = {
+                                        menuOpen = false
+                                        onAbout()
+                                    },
+                                )
+                            }
+                        }
+                    },
+                )
+            }
         },
         floatingActionButton = {
             FloatingActionButton(
@@ -154,47 +207,70 @@ fun HomeScreen(
         floatingActionButtonPosition = FabPosition.Center,
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val list = documents
-        when {
-            list == null -> Box(Modifier.fillMaxSize().padding(padding))
-            list.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                EmptyState(stringResource(R.string.empty_title), stringResource(R.string.empty_body))
-            }
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 120.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                item(key = "count") {
-                    Text(
-                        pluralStringResource(R.plurals.scans_count, list.size, list.size).uppercase(),
-                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        val total = all
+        val list = shown
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (total == null || list == null) return@Column
+            if (total.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyState(stringResource(R.string.empty_title), stringResource(R.string.empty_body))
                 }
-                items(list, key = { it.id }) { doc ->
-                    DocumentRow(
-                        vm = vm,
-                        doc = doc,
-                        onClick = { onOpen(doc) },
-                        modifier = Modifier.animateItem(),
-                    ) {
-                        RowAction(Icons.Outlined.Share, stringResource(R.string.share_pdf)) {
-                            scope.launch { runCatching { vm.pdfForSharing(doc) }.onSuccess { sharePdf(context, it, doc.name) } }
-                        }
-                        RowAction(Icons.Outlined.DriveFileRenameOutline, stringResource(R.string.rename)) { renaming = doc.id }
-                        RowAction(Icons.Outlined.Delete, stringResource(R.string.move_to_trash)) {
-                            vm.moveToTrash(doc.id)
-                            announceTrash(doc.id)
-                        }
+                return@Column
+            }
+            ListHeader(
+                count = total.size,
+                view = view,
+                onSort = { showSort = true },
+                onToggleView = { vm.setView(if (view == ViewMode.LIST) ViewMode.GRID else ViewMode.LIST) },
+            )
+            if (list.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyState(stringResource(R.string.no_results, query.trim()), null)
+                }
+                return@Column
+            }
+            val menu: @Composable RowMenuScope.(ScanDocument) -> Unit = { doc ->
+                RowAction(Icons.Outlined.Share, stringResource(R.string.share)) { sharing = doc.id }
+                RowAction(Icons.Outlined.DriveFileRenameOutline, stringResource(R.string.rename)) { renaming = doc.id }
+                RowAction(Icons.Outlined.Delete, stringResource(R.string.move_to_trash)) {
+                    vm.moveToTrash(doc.id)
+                    announceTrash(doc.id)
+                }
+            }
+            if (view == ViewMode.GRID) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(150.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 120.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    gridItems(list, key = { it.id }) { doc ->
+                        DocumentCard(vm, doc, onClick = { onOpen(doc) }, modifier = Modifier.animateItem()) { menu(doc) }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 120.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(list, key = { it.id }) { doc ->
+                        DocumentRow(vm = vm, doc = doc, onClick = { onOpen(doc) }, modifier = Modifier.animateItem()) { menu(doc) }
                     }
                 }
             }
         }
     }
 
-    val renameDoc = documents?.firstOrNull { it.id == renaming }
+    if (showSort) {
+        SortSheet(current = sort, onPick = {
+            vm.setSort(it)
+            showSort = false
+        }, onDismiss = { showSort = false })
+    }
+
+    val renameDoc = all?.firstOrNull { it.id == renaming }
     if (renameDoc != null) {
         RenameDialog(
             current = renameDoc.name,
@@ -205,13 +281,170 @@ fun HomeScreen(
             onDismiss = { renaming = null },
         )
     }
+
+    val shareDoc = all?.firstOrNull { it.id == sharing }
+    if (shareDoc != null) {
+        ShareChoiceDialog(
+            pageCount = shareDoc.pageCount,
+            onChoose = { how ->
+                sharing = null
+                scope.launch {
+                    if (!shareScan(context, vm, shareDoc, how)) snackbar.showSnackbar(context.getString(R.string.share_failed))
+                }
+            },
+            onDismiss = { sharing = null },
+        )
+    }
+}
+
+/** "All (3)" on the left; sort and list-or-grid on the right. */
+@Composable
+private fun ListHeader(count: Int, view: ViewMode, onSort: () -> Unit, onToggleView: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.all_count, count),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        IconButton(onClick = onSort) {
+            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort))
+        }
+        IconButton(onClick = onToggleView) {
+            if (view == ViewMode.LIST) {
+                Icon(Icons.Outlined.GridView, contentDescription = stringResource(R.string.show_grid))
+            } else {
+                Icon(Icons.AutoMirrored.Outlined.ViewList, contentDescription = stringResource(R.string.show_list))
+            }
+        }
+    }
+}
+
+private fun sortName(order: SortOrder): Int = when (order) {
+    SortOrder.EDITED_NEWEST -> R.string.sort_edited_newest
+    SortOrder.EDITED_OLDEST -> R.string.sort_edited_oldest
+    SortOrder.CREATED_NEWEST -> R.string.sort_created_newest
+    SortOrder.CREATED_OLDEST -> R.string.sort_created_oldest
+    SortOrder.NAME_A_TO_Z -> R.string.sort_name_a_to_z
+    SortOrder.NAME_Z_TO_A -> R.string.sort_name_z_to_a
+}
+
+/** The six sort orders in a sheet from the bottom, the chosen one ticked. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SortSheet(current: SortOrder, onPick: (SortOrder) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            stringResource(R.string.sort_by),
+            modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
+        SortOrder.entries.forEach { order ->
+            val chosen = order == current
+            Surface(onClick = { onPick(order) }, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(sortName(order)),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
+                    )
+                    if (chosen) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        Box(Modifier.navigationBarsPadding().height(16.dp))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    TopAppBar(
+        navigationIcon = {
+            IconButton(onClick = onClose) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.close_search))
+            }
+        },
+        title = {
+            TextField(
+                value = query,
+                onValueChange = onQuery,
+                placeholder = { Text(stringResource(R.string.search_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        },
+        actions = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQuery("") }) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear_search))
+                }
+            }
+        },
+    )
+}
+
+/** One scan as a card in the grid: a large first page, then name and details. */
+@Composable
+fun DocumentCard(
+    vm: DocumentsViewModel,
+    doc: ScanDocument,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    menu: @Composable RowMenuScope.() -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column {
+            val thumb by rememberFileBitmap(vm.store.thumbnail(doc.id), Images.THUMB_SIDE)
+            Box(Modifier.fillMaxWidth().aspectRatio(0.8f).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                thumb?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            }
+            Row(Modifier.padding(start = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(doc.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        pluralStringResource(R.plurals.pages_and_date, doc.pageCount, doc.pageCount, Naming.day(doc.createdAt)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                Box {
+                    IconButton(onClick = { open = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.scan_options, doc.name))
+                    }
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        RowMenuScope { open = false }.menu()
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** An item in a row's ⋮ menu. */
 class RowMenuScope(val close: () -> Unit)
 
 @Composable
-private fun RowMenuScope.RowAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+fun RowMenuScope.RowAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(label) },
         leadingIcon = { Icon(icon, contentDescription = null) },

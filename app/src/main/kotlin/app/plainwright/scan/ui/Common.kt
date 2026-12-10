@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -149,3 +153,67 @@ fun sharePdf(context: Context, uri: Uri, title: String) {
     }
     context.startActivity(Intent.createChooser(send, context.getString(R.string.share_pdf)))
 }
+
+/** Opens Android's share sheet for page pictures made by [DocumentsViewModel.picturesForSharing]. */
+fun sharePictures(context: Context, uris: List<Uri>, title: String) {
+    if (uris.isEmpty()) return
+    val send = if (uris.size == 1) {
+        Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+    } else {
+        Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+    }.apply {
+        type = "image/jpeg"
+        putExtra(Intent.EXTRA_SUBJECT, title)
+        clipData = ClipData.newRawUri(title, uris[0]).also { clip -> uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) } }
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.share)))
+}
+
+enum class ShareAs { PDF, PICTURES }
+
+/** Asks how to share a scan: as one PDF, or as JPG pictures, one per page. */
+@Composable
+fun ShareChoiceDialog(pageCount: Int, onChoose: (ShareAs) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.share_as)) },
+        text = {
+            Column {
+                ChoiceRow(Icons.Outlined.PictureAsPdf, stringResource(R.string.share_as_pdf), stringResource(R.string.share_as_pdf_detail)) {
+                    onChoose(ShareAs.PDF)
+                }
+                ChoiceRow(
+                    Icons.Outlined.Image,
+                    stringResource(R.string.share_as_pictures),
+                    pluralStringResource(R.plurals.share_as_pictures_detail, pageCount, pageCount),
+                ) { onChoose(ShareAs.PICTURES) }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun ChoiceRow(icon: ImageVector, title: String, detail: String, onClick: () -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.padding(start = 16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Makes the PDF or pictures and opens the share sheet. False if they couldn't be made. */
+suspend fun shareScan(context: Context, vm: DocumentsViewModel, document: app.plainwright.scan.data.ScanDocument, how: ShareAs): Boolean =
+    runCatching {
+        when (how) {
+            ShareAs.PDF -> sharePdf(context, vm.pdfForSharing(document), document.name)
+            ShareAs.PICTURES -> sharePictures(context, vm.picturesForSharing(document), document.name)
+        }
+    }.isSuccess

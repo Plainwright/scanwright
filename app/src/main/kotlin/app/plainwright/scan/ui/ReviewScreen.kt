@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.Rotate90DegreesCw
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +59,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -224,15 +225,11 @@ fun ReviewScreen(
                 } else {
                     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 8.dp)) {
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
                         ) {
                             PageFilter.entries.forEach { f ->
-                                FilterChip(
-                                    selected = page.filter == f,
-                                    onClick = { vm.setFilter(index, f) },
-                                    label = { Text(stringResource(filterName(f))) },
-                                )
+                                FilterTile(vm, page, f, chosen = page.filter == f, onClick = { vm.setFilter(index, f) })
                             }
                         }
                         if (pages.size > 1) {
@@ -282,6 +279,7 @@ fun ReviewScreen(
 
 fun filterName(filter: PageFilter): Int = when (filter) {
     PageFilter.ORIGINAL -> R.string.filter_original
+    PageFilter.ENHANCED -> R.string.filter_enhanced
     PageFilter.GRAYSCALE -> R.string.filter_grayscale
     PageFilter.BLACK_AND_WHITE -> R.string.filter_black_and_white
 }
@@ -354,5 +352,35 @@ private fun Thumbnails(
                 }
             }
         }
+    }
+}
+
+/** One filter: a small picture of this page with that filter, and its name under it. */
+@Composable
+private fun FilterTile(vm: ScanViewModel, page: DraftPage, filter: PageFilter, chosen: Boolean, onClick: () -> Unit) {
+    val picture by produceState<ImageBitmap?>(null, page.id, page.version, page.quad, filter) {
+        value = vm.filterPreview(page, filter)?.asImageBitmap()
+    }
+    val accent = MaterialTheme.colorScheme.primary
+    Column(
+        Modifier.width(76.dp).clickable(onClick = onClick).semantics { selected = chosen },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Surface(
+            modifier = Modifier.width(60.dp).height(76.dp),
+            shape = RoundedCornerShape(6.dp),
+            border = BorderStroke(if (chosen) 3.dp else 1.dp, if (chosen) accent else MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            picture?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        }
+        Text(
+            stringResource(filterName(filter)),
+            modifier = Modifier.padding(top = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (chosen) accent else MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 2,
+        )
     }
 }

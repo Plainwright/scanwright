@@ -9,9 +9,15 @@ import app.plainwright.scan.ScanWrightApp
 import app.plainwright.scan.data.ScanDocument
 import app.plainwright.scan.image.PdfWriter
 import app.plainwright.scan.model.Naming
+import app.plainwright.scan.model.SortOrder
 import app.plainwright.scan.model.Trash
+import app.plainwright.scan.model.ViewMode
+import app.plainwright.scan.model.arrange
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -25,9 +31,37 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = sw.database.documents()
     val store = sw.store
 
-    /** Null until the list has loaded, so the empty state doesn't flash. */
+    private val settings = sw.settings
+
+    private val _sort = MutableStateFlow(settings.sort)
+    val sort: StateFlow<SortOrder> = _sort.asStateFlow()
+    private val _view = MutableStateFlow(settings.view)
+    val view: StateFlow<ViewMode> = _view.asStateFlow()
+    private val _query = MutableStateFlow("")
+    val query: StateFlow<String> = _query.asStateFlow()
+
+    /** Every scan not in the Trash, for counting. Null until loaded, so the empty state doesn't flash. */
     val documents: StateFlow<List<ScanDocument>?> =
         dao.observeDocuments().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The scans to show: searched and sorted. */
+    val shown: StateFlow<List<ScanDocument>?> =
+        combine(dao.observeDocuments(), _sort, _query) { all, sort, query -> arrange(all, sort, query) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setSort(value: SortOrder) {
+        _sort.value = value
+        settings.sort = value
+    }
+
+    fun setView(value: ViewMode) {
+        _view.value = value
+        settings.view = value
+    }
+
+    fun setQuery(value: String) {
+        _query.value = value
+    }
 
     val trash: StateFlow<List<ScanDocument>?> =
         dao.observeTrash().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -37,7 +71,7 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch(Dispatchers.IO) {
             deleteFiles(dao.trashedBefore(Trash.cutoff(System.currentTimeMillis())))
-            store.pdfs.deleteRecursively()
+            store.shared.deleteRecursively()
         }
     }
 
@@ -63,12 +97,30 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Makes the PDF in the app's cache and returns a link other apps may read, for the share sheet. */
     suspend fun pdfForSharing(document: ScanDocument): Uri = withContext(Dispatchers.IO) {
-        store.pdfs.deleteRecursively()
-        store.pdfs.mkdirs()
-        val file = File(store.pdfs, Naming.pdfFileName(document.name))
+        val file = File(freshShareFolder(), Naming.pdfFileName(document.name))
         file.outputStream().use { PdfWriter.write(store.pages(document), it) }
+        linkFor(file)
+    }
+
+    /** Copies of the pages as JPG pictures, named after the scan, with links for the share sheet. */
+    suspend fun picturesForSharing(document: ScanDocument): List<Uri> = withContext(Dispatchers.IO) {
+        val folder = freshShareFolder()
+        store.pages(document).mapIndexed { i, page ->
+            val copy = File(folder, Naming.pictureFileName(document.name, i + 1, document.pageCount))
+            page.copyTo(copy, overwrite = true)
+            linkFor(copy)
+        }
+    }
+
+    private fun freshShareFolder(): File {
+        store.shared.deleteRecursively()
+        store.shared.mkdirs()
+        return store.shared
+    }
+
+    private fun linkFor(file: File): Uri {
         val context = getApplication<Application>()
-        FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        return FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     }
 
     /** Writes the PDF to a place the person chose with the system file picker. */

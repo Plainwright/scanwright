@@ -3,6 +3,30 @@
 Everything added, changed or removed in ScanWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.0.3] - 2026-12-10
+
+A "feels like home" pass, checked against screenshots of CamScanner and Adobe Scan.
+
+### Added
+- Camera: a Single or Batch switch above the shutter. Single (the default) goes straight to the corners after each
+  photo; Batch keeps the camera open for page after page. The choice is remembered.
+- Camera: a ⋮ menu with grid lines over the picture, to help line the page up.
+- Scans list: "All" with the number of scans above the list, a sort button with six orders (last changed, date made
+  or name, either way round) and a button to switch between list and grid. Both choices are remembered.
+- Search scans by name from the top bar.
+- A fourth look for pages, Enhanced: brighter paper and darker ink, colours kept.
+- Share asks how: as one PDF, or as JPG pictures, one per page.
+
+### Changed
+- New scans are named after the day and time, like "Scan 10 Dec 2026 18.34", so scans made the same day no longer need
+  a number.
+- Filters are shown as small previews of the page, in the order Original, Enhanced, Grayscale, Black and white.
+- The shutter is a white circle inside a teal ring, and the gallery button now says Import.
+- docs/FEEL.md rewritten from the screenshots: what each point is based on, and which version matches it.
+
+### Permissions
+- Camera only, as in 0.0.2. Still no internet access.
+
 ## [0.0.2] - 2026-12-10
 
 ### Added

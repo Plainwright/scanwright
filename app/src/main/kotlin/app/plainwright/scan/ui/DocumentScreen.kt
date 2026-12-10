@@ -71,6 +71,7 @@ fun DocumentScreen(
     var loaded by remember { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
+    var choosingShare by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -124,14 +125,7 @@ fun DocumentScreen(
                 ) {
                     val d = doc
                     ToolButton(Icons.Outlined.Share, stringResource(R.string.share), enabled = d != null && !working, onClick = {
-                        if (d != null) {
-                            scope.launch {
-                                working = true
-                                val uri = runCatching { vm.pdfForSharing(d) }.getOrNull()
-                                working = false
-                                if (uri != null) sharePdf(context, uri, d.name) else snackbar.showSnackbar(context.getString(R.string.pdf_save_failed))
-                            }
-                        }
+                        if (d != null) choosingShare = true
                     })
                     ToolButton(Icons.Outlined.PictureAsPdf, stringResource(R.string.save_pdf), enabled = d != null && !working, onClick = {
                         if (d != null) savePdf.launch(Naming.pdfFileName(d.name))
@@ -197,6 +191,22 @@ fun DocumentScreen(
                 renaming = false
             },
             onDismiss = { renaming = false },
+        )
+    }
+
+    if (choosingShare && d != null) {
+        ShareChoiceDialog(
+            pageCount = d.pageCount,
+            onChoose = { how ->
+                choosingShare = false
+                scope.launch {
+                    working = true
+                    val ok = shareScan(context, vm, d, how)
+                    working = false
+                    if (!ok) snackbar.showSnackbar(context.getString(R.string.share_failed))
+                }
+            },
+            onDismiss = { choosingShare = false },
         )
     }
 }
