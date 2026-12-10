@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ScanWright</string>
+    <string name="about">About</string>
+    <string name="empty_title">No scans yet</string>
+    <string name="empty_body">Scanning with your camera arrives in the next versions. This is ScanWright 0.0.1, the first build.</string>
+</resources>
