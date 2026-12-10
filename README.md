@@ -1,3 +1,5 @@
+![ScanWright: a free, open-source Android app with no ads, no paywalls and no account. In development.](assets/banner.png)
+
 # ScanWright
 
 A free, open-source document scanner for Android, part of [Plainwright](https://plainwright.app): everyday apps with no ads, no paywalls and no account.
