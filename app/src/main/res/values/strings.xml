@@ -1,7 +1,100 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ScanWright</string>
-    <string name="about">About</string>
+
+    <!-- Scans list -->
+    <plurals name="scans_count">
+        <item quantity="one">%d scan</item>
+        <item quantity="other">%d scans</item>
+    </plurals>
+    <plurals name="pages_and_date">
+        <item quantity="one">%1$d page · %2$s</item>
+        <item quantity="other">%1$d pages · %2$s</item>
+    </plurals>
+    <string name="new_scan">New scan</string>
+    <string name="import_photos">Import photos</string>
+    <string name="more_options">More options</string>
+    <string name="scan_options">Options for %1$s</string>
+    <string name="trash">Trash</string>
+    <string name="about_app">About ScanWright</string>
     <string name="empty_title">No scans yet</string>
-    <string name="empty_body">Scanning with your camera arrives in the next versions. This is ScanWright 0.0.1, the first build.</string>
+    <string name="empty_body">Tap the camera button to scan a page, or import photos you already took. Everything stays on this phone.</string>
+    <string name="moved_to_trash">Scan moved to the Trash</string>
+    <string name="undo">Undo</string>
+
+    <!-- Camera -->
+    <string name="close">Close</string>
+    <string name="take_photo">Take photo</string>
+    <string name="flash_off">Flash off</string>
+    <string name="flash_auto">Flash automatic</string>
+    <string name="flash_on">Flash on</string>
+    <string name="retake_page_n">Retake page %1$d</string>
+    <string name="review_pages">Review pages (%1$d)</string>
+    <string name="photo_failed">The photo didn’t work. Try again.</string>
+    <string name="camera_failed">The camera couldn’t start. Close other apps that use it, or import photos instead.</string>
+    <string name="camera_refused_title">ScanWright needs the camera to scan</string>
+    <string name="camera_refused_body">The camera is used only to photograph your pages, and the photos stay on this phone. To scan, allow Camera for ScanWright in Settings. You can still import photos you already took.</string>
+    <string name="open_settings">Open Settings</string>
+    <string name="not_now">Not now</string>
+    <string name="adding_photos">Adding photos…</string>
+
+    <!-- Review -->
+    <string name="adjust_corners">Adjust corners</string>
+    <string name="choose_filter">Choose a look</string>
+    <string name="page_n_of_m">Page %1$d of %2$d</string>
+    <string name="crop_description">Page photo. Drag the four round handles onto the corners of the page.</string>
+    <string name="page_preview">Page as it will be saved</string>
+    <string name="next">Next</string>
+    <string name="save">Save</string>
+    <string name="back">Back</string>
+    <string name="rotate">Rotate</string>
+    <string name="whole_photo">Whole photo</string>
+    <string name="reset_corners">Reset corners</string>
+    <string name="retake">Retake</string>
+    <string name="delete">Delete</string>
+    <string name="add_page">Add page</string>
+    <string name="filter_original">Original</string>
+    <string name="filter_grayscale">Grayscale</string>
+    <string name="filter_black_and_white">Black and white</string>
+    <string name="apply_to_all">Use %1$s on every page</string>
+    <string name="saving">Saving…</string>
+    <string name="save_failed_title">Couldn’t save the scan</string>
+    <string name="save_failed_body">The phone may be low on space. Your pages are still here; free some space and tap Save again.</string>
+    <string name="ok">OK</string>
+    <string name="discard">Discard</string>
+    <string name="discard_title">Discard this scan?</string>
+    <plurals name="discard_body">
+        <item quantity="one">The page you took will be thrown away.</item>
+        <item quantity="other">The %d pages you took will be thrown away.</item>
+    </plurals>
+    <string name="keep_scanning">Keep it</string>
+
+    <!-- One scan -->
+    <string name="share">Share</string>
+    <string name="share_pdf">Share as PDF</string>
+    <string name="save_pdf">Save PDF</string>
+    <string name="pdf_saved">PDF saved</string>
+    <string name="pdf_save_failed">Couldn’t make the PDF. Try again.</string>
+    <string name="rename">Rename</string>
+    <string name="name">Name</string>
+    <string name="cancel">Cancel</string>
+    <string name="move_to_trash">Move to Trash</string>
+
+    <!-- Trash -->
+    <string name="trash_info">Scans in the Trash are deleted for good after 30 days.</string>
+    <string name="trash_is_empty">The Trash is empty</string>
+    <string name="empty_trash">Empty</string>
+    <string name="empty_trash_title">Empty the Trash?</string>
+    <plurals name="empty_trash_body">
+        <item quantity="one">%d scan will be deleted for good. This can’t be undone.</item>
+        <item quantity="other">%d scans will be deleted for good. This can’t be undone.</item>
+    </plurals>
+    <string name="empty_trash_confirm">Empty Trash</string>
+    <string name="trashed_scan_body">Restore this scan to your list, or delete it for good now.</string>
+    <string name="restore">Restore</string>
+    <string name="delete_forever">Delete for good</string>
+    <plurals name="days_left">
+        <item quantity="one">Deleted in %d day</item>
+        <item quantity="other">Deleted in %d days</item>
+    </plurals>
 </resources>
