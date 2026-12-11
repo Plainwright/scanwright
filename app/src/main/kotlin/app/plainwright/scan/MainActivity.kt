@@ -13,32 +13,26 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.plainwright.common.about.AboutPlainwrightScreen
 import app.plainwright.common.theme.PlainwrightColors
 import app.plainwright.common.theme.PlainwrightTheme
+import app.plainwright.scan.ui.BusyDialog
 import app.plainwright.scan.ui.CameraScreen
 import app.plainwright.scan.ui.DocumentScreen
 import app.plainwright.scan.ui.DocumentsViewModel
@@ -47,7 +41,6 @@ import app.plainwright.scan.ui.HomeScreen
 import app.plainwright.scan.ui.ReviewScreen
 import app.plainwright.scan.ui.ScanViewModel
 import app.plainwright.scan.ui.TrashScreen
-import kotlinx.coroutines.launch
 
 /** ScanWright's colour: teal, with ink text on top of it. */
 val ScanTeal = Color(0xFF0D9488)
@@ -76,12 +69,18 @@ class MainActivity : ComponentActivity() {
                 var route by rememberSaveable { mutableStateOf(Routes.HOME) }
                 var message by remember { mutableStateOf<HomeMessage?>(null) }
                 var cameraRefused by rememberSaveable { mutableStateOf(false) }
-                var importing by remember { mutableStateOf(false) }
-                val scope = rememberCoroutineScope()
+                val pages by scan.pages.collectAsStateWithLifecycle()
+                val pending by scan.pending.collectAsStateWithLifecycle()
+                val importing by scan.importing.collectAsStateWithLifecycle()
+                val importSkipped by scan.importSkipped.collectAsStateWithLifecycle()
 
-                // A scan in progress lives only while the app runs; after a restart there is nothing to review.
-                if ((route == Routes.REVIEW) && scan.pages.value.isEmpty() && scan.pending.value == 0 && !importing) {
-                    route = Routes.HOME
+                // A scan in progress lives only while the app runs; after a restart, or an import where no photo
+                // could be opened, there is nothing to review. The check reads the view model itself, not the
+                // values above: an import that has only just started must count already.
+                LaunchedEffect(route, pages.isEmpty(), pending, importing) {
+                    if (route == Routes.REVIEW && scan.pages.value.isEmpty() && scan.pending.value == 0 && !scan.importing.value) {
+                        route = Routes.HOME
+                    }
                 }
 
                 val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -93,6 +92,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 fun startScan() {
+                    scan.showNextPage()
                     val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
                         PackageManager.PERMISSION_GRANTED
                     if (granted) route = Routes.CAMERA else askCamera.launch(Manifest.permission.CAMERA)
@@ -101,12 +101,15 @@ class MainActivity : ComponentActivity() {
                 // The system photo picker: no storage permission needed.
                 val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_IMPORT)) { uris ->
                     if (uris.isNotEmpty()) {
-                        importing = true
+                        scan.import(uris)
                         route = Routes.REVIEW
-                        scope.launch {
-                            scan.import(uris)
-                            importing = false
-                        }
+                    }
+                }
+                LaunchedEffect(importSkipped) {
+                    if (importSkipped > 0) {
+                        val text = resources.getQuantityString(R.plurals.import_skipped, importSkipped, importSkipped)
+                        Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show()
+                        scan.importNoticeShown()
                     }
                 }
                 fun import() = pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -126,7 +129,7 @@ class MainActivity : ComponentActivity() {
                             startScan()
                         },
                         onSaved = { id -> route = Routes.doc(id) },
-                        onDiscarded = { if (!importing) route = Routes.HOME },
+                        onDiscarded = { if (!scan.importing.value) route = Routes.HOME },
                     )
                     route == Routes.TRASH -> TrashScreen(vm = documents, onBack = { route = Routes.HOME })
                     route == Routes.ABOUT -> {
@@ -159,16 +162,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                if (importing) {
-                    Dialog(onDismissRequest = {}) {
-                        Surface(shape = RoundedCornerShape(16.dp)) {
-                            Row(Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(Modifier.size(28.dp))
-                                Text(stringResource(R.string.adding_photos), modifier = Modifier.padding(start = 16.dp))
-                            }
-                        }
-                    }
-                }
+                if (importing) BusyDialog(stringResource(R.string.adding_photos))
 
                 if (cameraRefused) {
                     AlertDialog(

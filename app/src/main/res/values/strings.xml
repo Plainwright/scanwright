@@ -20,6 +20,7 @@
     <string name="empty_title">No scans yet</string>
     <string name="empty_body">Tap the camera button to scan a page, or import photos you already took. Everything stays on this phone.</string>
     <string name="all_count">All (%1$d)</string>
+    <string name="found_count">Found (%1$d)</string>
     <string name="search">Search</string>
     <string name="search_hint">Search scans</string>
     <string name="close_search">Close search</string>
@@ -58,6 +59,10 @@
     <string name="open_settings">Open Settings</string>
     <string name="not_now">Not now</string>
     <string name="adding_photos">Adding photos…</string>
+    <plurals name="import_skipped">
+        <item quantity="one">One photo couldn’t be opened, so it wasn’t added.</item>
+        <item quantity="other">%d photos couldn’t be opened, so they weren’t added.</item>
+    </plurals>
 
     <!-- Review -->
     <string name="adjust_corners">Adjust corners</string>
@@ -102,6 +107,7 @@
         <item quantity="one">%d picture</item>
         <item quantity="other">One picture per page, %d in all</item>
     </plurals>
+    <string name="preparing_share">Getting it ready to share…</string>
     <string name="share_failed">Couldn’t get the scan ready to share. Try again.</string>
     <string name="save_pdf">Save PDF</string>
     <string name="pdf_saved">PDF saved</string>

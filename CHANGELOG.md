@@ -3,6 +3,42 @@
 Everything added, changed or removed in ScanWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.0.4] - 2026-12-11
+
+Fixes from using 0.0.3 every day: the rough edges of taking, cropping, saving and sharing pages.
+
+### Added
+- Camera photos: the corners now start on the page when it is clearly lighter than what it lies on, such as white
+  paper on a desk. When ScanWright can't tell, they start a little inside the edges as before. Reset corners goes back
+  to wherever they started.
+- While you drag a corner, a magnifier at the top of the screen shows the spot under your finger.
+
+### Fixed
+- After adding or retaking a page, the review opens on that page instead of going back to page 1.
+- In Single mode, a quick double tap on the shutter no longer adds two pages.
+- The camera stays upright while it is open, so holding the phone flat over a desk no longer turns the screen and
+  restarts the camera.
+- The clock and battery icons are white over the black camera in light mode too, where they were dark on black.
+- Turning the phone while photos are being imported or a scan is being saved no longer stops it halfway.
+- If some imported photos can't be opened, ScanWright says how many instead of leaving them out without a word.
+- Corners at the very edge of the photo, where imported photos start, are as easy to grab as the others.
+- Back while the first photo is still being prepared no longer closes the app.
+- Search: the keyboard's search key puts the keyboard away, and coming back from a scan to the results no longer
+  brings the keyboard up again. The header counts the scans found ("Found (2)") instead of all of them.
+- Rename: the keyboard's Done key saves. Saving the name unchanged no longer moves the scan to the top of
+  "Last changed".
+- Sharing from the list says "Getting it ready to share…" while the PDF or pictures are made.
+- Small phones and large text: the buttons along the bottom and the four filters share the width evenly, so the last
+  one is no longer squeezed. On tablets, a saved scan's pages are no wider than a page should be.
+
+### Accessibility
+- TalkBack reads the review's page thumbnails as "Page 2 of 5" and says which one is selected.
+- The sort sheet and the filters say which choice is selected; Grid lines is announced as a switch, on or off.
+- Page numbers under a saved scan's pages are no longer read twice.
+
+### Permissions
+- Camera only, as in 0.0.3. Still no internet access.
+
 ## [0.0.3] - 2026-12-10
 
 A "feels like home" pass, checked against screenshots of CamScanner and Adobe Scan.
