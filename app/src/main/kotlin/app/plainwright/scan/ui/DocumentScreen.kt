@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -45,8 +46,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,6 +78,7 @@ fun DocumentScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
 
     LaunchedEffect(doc) {
         if (doc != null) loaded = true
@@ -89,7 +93,7 @@ fun DocumentScreen(
                 working = true
                 val ok = vm.savePdf(d, uri)
                 working = false
-                snackbar.showSnackbar(context.getString(if (ok) R.string.pdf_saved else R.string.pdf_save_failed))
+                snackbar.showSnackbar(resources.getString(if (ok) R.string.pdf_saved else R.string.pdf_save_failed))
             }
         }
     }
@@ -119,19 +123,24 @@ fun DocumentScreen(
         },
         bottomBar = {
             Surface(tonalElevation = 2.dp) {
-                Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
+                // An equal share each, so with large text on a narrow phone no button is squeezed out.
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp)) {
                     val d = doc
-                    ToolButton(Icons.Outlined.Share, stringResource(R.string.share), enabled = d != null && !working, onClick = {
+                    val share = Modifier.weight(1f)
+                    ToolButton(Icons.Outlined.Share, stringResource(R.string.share), modifier = share, enabled = d != null && !working, onClick = {
                         if (d != null) choosingShare = true
                     })
-                    ToolButton(Icons.Outlined.PictureAsPdf, stringResource(R.string.save_pdf), enabled = d != null && !working, onClick = {
+                    ToolButton(Icons.Outlined.PictureAsPdf, stringResource(R.string.save_pdf), modifier = share, enabled = d != null && !working, onClick = {
                         if (d != null) savePdf.launch(Naming.pdfFileName(d.name))
                     })
-                    ToolButton(Icons.Outlined.DriveFileRenameOutline, stringResource(R.string.rename), enabled = d != null, onClick = { renaming = true })
-                    ToolButton(Icons.Outlined.Delete, stringResource(R.string.delete), enabled = d != null, tint = MaterialTheme.colorScheme.error, onClick = {
+                    ToolButton(
+                        Icons.Outlined.DriveFileRenameOutline,
+                        stringResource(R.string.rename),
+                        modifier = share,
+                        enabled = d != null,
+                        onClick = { renaming = true },
+                    )
+                    ToolButton(Icons.Outlined.Delete, stringResource(R.string.delete), modifier = share, enabled = d != null, tint = MaterialTheme.colorScheme.error, onClick = {
                         if (d != null) {
                             vm.moveToTrash(d.id)
                             onTrashed(d.id)
@@ -154,7 +163,8 @@ fun DocumentScreen(
                 ) {
                     itemsIndexed(pages, key = { _, f -> f.path }) { i, file ->
                         val picture by rememberFileBitmap(file, Images.PREVIEW_SIDE)
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        // On a tablet a page as wide as the screen would be far taller than it; keep it readable.
+                        Column(Modifier.widthIn(max = 640.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Surface(shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
                                 val bmp = picture
                                 if (bmp != null) {
@@ -170,7 +180,8 @@ fun DocumentScreen(
                             }
                             Text(
                                 "${i + 1}",
-                                modifier = Modifier.padding(top = 4.dp),
+                                // The page picture above already says "Page 1 of 3".
+                                modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics {},
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -203,7 +214,7 @@ fun DocumentScreen(
                     working = true
                     val ok = shareScan(context, vm, d, how)
                     working = false
-                    if (!ok) snackbar.showSnackbar(context.getString(R.string.share_failed))
+                    if (!ok) snackbar.showSnackbar(resources.getString(R.string.share_failed))
                 }
             },
             onDismiss = { choosingShare = false },

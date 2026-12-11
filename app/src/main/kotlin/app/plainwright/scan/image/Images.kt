@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.net.Uri
 import app.plainwright.scan.model.Filters
 import app.plainwright.scan.model.PageFilter
+import app.plainwright.scan.model.PageFinder
 import app.plainwright.scan.model.Quad
 import app.plainwright.scan.model.fitInside
 import app.plainwright.scan.model.straightenedSize
@@ -90,6 +91,26 @@ object Images {
         bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
         Filters.apply(filter, pixels, w, h)
         bitmap.setPixels(pixels, 0, w, 0, 0, w, h)
+    }
+
+    /**
+     * Where the page probably is in [photo] (see [PageFinder]), or null if it can't tell. The photo is shrunk by
+     * halves first, so each small pixel is the average of the big ones under it, not a single sample.
+     */
+    fun findPage(photo: Bitmap): Quad? {
+        var small = photo
+        while (maxOf(small.width, small.height) / 2 >= PageFinder.WORK_SIDE) {
+            val half = Bitmap.createScaledBitmap(small, small.width / 2, small.height / 2, true)
+            if (small !== photo) small.recycle()
+            small = half
+        }
+        val w = small.width
+        val h = small.height
+        val pixels = IntArray(w * h)
+        small.getPixels(pixels, 0, w, 0, 0, w, h)
+        if (small !== photo) small.recycle()
+        for (i in pixels.indices) pixels[i] = Filters.luma(pixels[i])
+        return PageFinder.find(pixels, w, h)
     }
 
     /** Straighten and filter: the page as it will be saved. */

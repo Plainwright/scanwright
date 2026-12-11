@@ -17,7 +17,7 @@ apps and say so.
 
 ## What people already know (keep it)
 
-"0.0.2" means ScanWright 0.0.2 already worked this way; "0.0.3" means this version changed to match.
+"0.0.2" means ScanWright 0.0.2 already worked this way; "0.0.3" and "0.0.4" mean that version changed to match.
 
 | Habit | Seen in | ScanWright |
 |---|---|---|
@@ -37,6 +37,8 @@ apps and say so.
 | The pages taken so far show as a small picture at the bottom right | Adobe Scan | Last page with the page count on top; tap it to review. **0.0.2** |
 | Camera refused: a short reason and a button straight to the phone's settings | Adobe Scan | A dialog with the reason, Open Settings and Import photos. **0.0.2** |
 | Drag round handles onto the four page corners; the page is straightened (general use) | both | Same, with the area outside the corners dimmed. **0.0.2** |
+| The corners start on the page the app found in the photo (general use) | both | A simple first guess when the page is clearly lighter than the table; otherwise a little inside the edges. **0.0.4** (full edge detection later) |
+| While a corner is dragged, a magnifier shows the spot under the finger (general use) | both | Round magnifier at the top, on the side away from the finger. **0.0.4** |
 | Rotate, retake or delete a page before saving, with a strip of page thumbnails and a + to add more (general use) | both | Same. **0.0.2** |
 | Filters shown as a row of small previews of the page with names under them: the original first, then a brightened colour version, greyscale and black and white (general use) | both | Original, Enhanced, Grayscale, Black and white, as small previews of the page. **0.0.3** (0.0.2 had three filters as plain chips) |
 | Share a scan as a PDF or as pictures (general use) | both | Share asks: PDF (all pages in one file) or Pictures (JPG, one per page). **0.0.3** (0.0.2 shared PDF only) |
@@ -68,8 +70,12 @@ These are the parts of those apps that ScanWright removes on purpose:
   a teal ring, labelled Import button, ⋮ camera options with grid lines; "All (n)" header with a six-way sort sheet and
   grid or list view; search by name; names with the time; Enhanced filter and filter previews; share as PDF or JPG
   pictures.
-- **Not yet, still to come:** automatic page edge detection (both apps crop by themselves; ScanWright's corners still
-  start a little inside the photo's edges, or at the whole photo for imports), automatic capture when the page is
+- **0.0.4:** fixes from daily use: corners start on the page when it stands out from the table, a magnifier while
+  dragging a corner, the review opens on the page just taken, the camera stays upright, imports and saves survive
+  turning the phone, and layout and TalkBack fixes for small screens, large text and tablets.
+- **Not yet, still to come:** full automatic page edge detection (both apps find the page in any light; ScanWright's
+  first guess only works when the page is lighter than the table, and imports still start at the whole photo),
+  automatic capture when the page is
   steady, camera modes for ID cards, books, whiteboards and QR codes, selecting several scans at once, folders,
   importing PDF files, reordering pages, adding pages to a saved scan, text recognition so scans can be searched, and a
   home-screen shortcut.

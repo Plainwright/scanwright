@@ -1,6 +1,10 @@
 package app.plainwright.scan.ui
 
+import android.annotation.SuppressLint
+import android.content.pm.ActivityInfo
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.BackHandler
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
@@ -71,14 +75,19 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plainwright.scan.R
@@ -112,7 +121,12 @@ fun CameraScreen(
     var hasFlash by remember { mutableStateOf(false) }
     var cameraFailed by remember { mutableStateOf(false) }
     var askDiscard by rememberSaveable { mutableStateOf(false) }
+    // In Single mode (and when retaking) one photo is all we want: a second tap while it is taken is ignored.
+    var takingOne by remember { mutableStateOf(false) }
     val blink = remember { Animatable(0f) }
+
+    KeepUpright()
+    LightSystemBarIcons()
 
     val previewView = remember {
         PreviewView(context).apply {
@@ -167,12 +181,16 @@ fun CameraScreen(
     BackHandler { leave() }
 
     fun shoot() {
+        // Single: straight to the corners after each photo. Batch: keep the camera open.
+        val goToReview = retakeIndex != null || !batch
+        if (goToReview) {
+            if (takingOne) return
+            takingOne = true
+        }
         scope.launch {
             blink.snapTo(0.8f)
             blink.animateTo(0f, tween(220))
         }
-        // Single: straight to the corners after each photo. Batch: keep the camera open.
-        val goToReview = retakeIndex != null || !batch
         capture.takePicture(
             ContextCompat.getMainExecutor(context),
             object : ImageCapture.OnImageCapturedCallback() {
@@ -182,6 +200,7 @@ fun CameraScreen(
                 }
 
                 override fun onError(exception: ImageCaptureException) {
+                    takingOne = false
                     Toast.makeText(context, R.string.photo_failed, Toast.LENGTH_SHORT).show()
                 }
             },
@@ -225,6 +244,11 @@ fun CameraScreen(
                             leadingIcon = { Icon(Icons.Outlined.Grid3x3, contentDescription = null) },
                             trailingIcon = { Switch(checked = grid, onCheckedChange = null) },
                             onClick = { vm.setGrid(!grid) },
+                            // Announced as a switch that is on or off, not a plain menu item.
+                            modifier = Modifier.semantics {
+                                role = Role.Switch
+                                toggleableState = ToggleableState(grid)
+                            },
                         )
                     }
                 }
@@ -281,6 +305,47 @@ fun CameraScreen(
             },
             onKeep = { askDiscard = false },
         )
+    }
+}
+
+/**
+ * Keeps the camera upright while it is open. Held flat over a page on a desk, a phone can't tell which way is
+ * up, so the screen would keep turning and the camera restarting. Large screens may ignore this, and that's fine:
+ * the camera works either way round. Back on the other screens, the phone turns as it likes again.
+ */
+@SuppressLint("SourceLockedOrientationActivity") // Only while the camera is open, for the reason above.
+@Composable
+private fun KeepUpright() {
+    val activity = LocalActivity.current ?: return
+    DisposableEffect(activity) {
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        onDispose {
+            // Not while the screen is being rebuilt for the turn itself, or the request would be undone.
+            // Back to "as the phone likes" (the app asks for nothing else), not to the value read on the way in:
+            // after that rebuild, the value read would already be upright.
+            if (!activity.isChangingConfigurations) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+}
+
+/**
+ * White status bar icons over the black camera, also when the phone is in light mode, where they would
+ * otherwise be dark on black. The navigation bar follows from Android 10, where its background adapts too.
+ */
+@Composable
+private fun LightSystemBarIcons() {
+    val activity = LocalActivity.current ?: return
+    val view = LocalView.current
+    DisposableEffect(activity, view) {
+        val bars = WindowCompat.getInsetsController(activity.window, view)
+        val darkStatus = bars.isAppearanceLightStatusBars
+        val darkNavigation = bars.isAppearanceLightNavigationBars
+        bars.isAppearanceLightStatusBars = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) bars.isAppearanceLightNavigationBars = false
+        onDispose {
+            bars.isAppearanceLightStatusBars = darkStatus
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) bars.isAppearanceLightNavigationBars = darkNavigation
+        }
     }
 }
 

@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -20,6 +23,9 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import app.plainwright.scan.model.SortOrder
@@ -77,6 +83,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -114,6 +121,9 @@ fun HomeScreen(
     val view by vm.view.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
+    // Only a tap on Search brings up the keyboard; coming back from a scan to the search results doesn't.
+    var focusSearch by remember { mutableStateOf(false) }
+    var preparingShare by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var showSort by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
@@ -121,12 +131,13 @@ fun HomeScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
 
     fun announceTrash(id: String) {
         scope.launch {
             val result = snackbar.showSnackbar(
-                context.getString(R.string.moved_to_trash),
-                context.getString(R.string.undo),
+                resources.getString(R.string.moved_to_trash),
+                resources.getString(R.string.undo),
                 duration = SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed) vm.restore(id)
@@ -150,6 +161,7 @@ fun HomeScreen(
             if (searching) {
                 SearchBar(
                     query = query,
+                    focus = focusSearch,
                     onQuery = vm::setQuery,
                     onClose = {
                         searching = false
@@ -160,7 +172,10 @@ fun HomeScreen(
                 TopAppBar(
                     title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.ExtraBold) },
                     actions = {
-                        IconButton(onClick = { searching = true }) {
+                        IconButton(onClick = {
+                            focusSearch = true
+                            searching = true
+                        }) {
                             Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.search))
                         }
                         IconButton(onClick = onImport) {
@@ -218,7 +233,11 @@ fun HomeScreen(
                 return@Column
             }
             ListHeader(
-                count = total.size,
+                label = if (query.isBlank()) {
+                    stringResource(R.string.all_count, total.size)
+                } else {
+                    stringResource(R.string.found_count, list.size)
+                },
                 view = view,
                 onSort = { showSort = true },
                 onToggleView = { vm.setView(if (view == ViewMode.LIST) ViewMode.GRID else ViewMode.LIST) },
@@ -289,20 +308,26 @@ fun HomeScreen(
             onChoose = { how ->
                 sharing = null
                 scope.launch {
-                    if (!shareScan(context, vm, shareDoc, how)) snackbar.showSnackbar(context.getString(R.string.share_failed))
+                    preparingShare = true
+                    val ok = shareScan(context, vm, shareDoc, how)
+                    preparingShare = false
+                    if (!ok) snackbar.showSnackbar(resources.getString(R.string.share_failed))
                 }
             },
             onDismiss = { sharing = null },
         )
     }
+
+    // Making a PDF of many pages takes a moment; without this, it looks as if the tap did nothing.
+    if (preparingShare) BusyDialog(stringResource(R.string.preparing_share))
 }
 
-/** "All (3)" on the left; sort and list-or-grid on the right. */
+/** "All (3)", or "Found (1)" while searching, on the left; sort and list-or-grid on the right. */
 @Composable
-private fun ListHeader(count: Int, view: ViewMode, onSort: () -> Unit, onToggleView: () -> Unit) {
+private fun ListHeader(label: String, view: ViewMode, onSort: () -> Unit, onToggleView: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            stringResource(R.string.all_count, count),
+            label,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
@@ -340,18 +365,21 @@ private fun SortSheet(current: SortOrder, onPick: (SortOrder) -> Unit, onDismiss
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
-        SortOrder.entries.forEach { order ->
-            val chosen = order == current
-            Surface(onClick = { onPick(order) }, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(sortName(order)),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
-                    )
-                    if (chosen) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.selectableGroup()) {
+            SortOrder.entries.forEach { order ->
+                val chosen = order == current
+                // A radio button to TalkBack, so it says which order is chosen.
+                Surface(Modifier.fillMaxWidth().selectable(selected = chosen, role = Role.RadioButton, onClick = { onPick(order) })) {
+                    Row(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(sortName(order)),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
+                        )
+                        if (chosen) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }
@@ -361,9 +389,11 @@ private fun SortSheet(current: SortOrder, onPick: (SortOrder) -> Unit, onDismiss
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+private fun SearchBar(query: String, focus: Boolean, onQuery: (String) -> Unit, onClose: () -> Unit) {
+    val requester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(Unit) { if (focus) requester.requestFocus() }
     TopAppBar(
         navigationIcon = {
             IconButton(onClick = onClose) {
@@ -377,13 +407,18 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> U
                 placeholder = { Text(stringResource(R.string.search_hint)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                // The list already follows every letter; the Search key just puts the keyboard away to see it.
+                keyboardActions = KeyboardActions(onSearch = {
+                    keyboard?.hide()
+                    focusManager.clearFocus()
+                }),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                modifier = Modifier.fillMaxWidth().focusRequester(requester),
             )
         },
         actions = {

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,11 +17,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -31,6 +35,7 @@ import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Rotate90DegreesCw
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,30 +51,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plainwright.scan.R
 import app.plainwright.scan.model.PageFilter
 import app.plainwright.scan.model.Quad
-import kotlinx.coroutines.launch
 
 /** Step one: put the corners on each page. Step two: pick a filter and save. */
 private enum class Step { CORNERS, FINISH }
@@ -86,25 +89,35 @@ fun ReviewScreen(
     val pages by vm.pages.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
     val saving by vm.saving.collectAsStateWithLifecycle()
+    val saved by vm.saved.collectAsStateWithLifecycle()
+    val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
+    val current by vm.current.collectAsStateWithLifecycle()
     var step by rememberSaveable { mutableStateOf(Step.CORNERS) }
-    var index by rememberSaveable { mutableIntStateOf(0) }
     var askDiscard by rememberSaveable { mutableStateOf(false) }
-    var saveFailed by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(pages.size, pending) {
         if (pages.isEmpty() && pending == 0) onDiscarded()
-        if (index > pages.lastIndex) index = pages.lastIndex.coerceAtLeast(0)
+    }
+    LaunchedEffect(saved) {
+        saved?.let {
+            onSaved(it)
+            vm.discard()
+        }
+    }
+    // Registered before the first page is ready too, so Back while it is still being prepared doesn't close the app.
+    BackHandler {
+        when {
+            pages.isEmpty() -> Unit
+            step == Step.FINISH -> step = Step.CORNERS
+            else -> askDiscard = true
+        }
     }
     if (pages.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    val page = pages[index.coerceIn(pages.indices)]
-
-    BackHandler {
-        if (step == Step.FINISH) step = Step.CORNERS else askDiscard = true
-    }
+    val index = current.coerceIn(pages.indices)
+    val page = pages[index]
 
     Scaffold(
         topBar = {
@@ -140,17 +153,11 @@ fun ReviewScreen(
                             step = Step.FINISH
                         }, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.next)) }
                     } else {
-                        Button(enabled = !saving && pending == 0, onClick = {
-                            scope.launch {
-                                val id = vm.save()
-                                if (id != null) {
-                                    onSaved(id)
-                                    vm.discard()
-                                } else {
-                                    saveFailed = true
-                                }
-                            }
-                        }, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.save)) }
+                        Button(
+                            enabled = !saving && pending == 0,
+                            onClick = { vm.save() },
+                            modifier = Modifier.padding(end = 8.dp),
+                        ) { Text(stringResource(R.string.save)) }
                     }
                 },
             )
@@ -172,14 +179,14 @@ fun ReviewScreen(
                                 quad = page.quad,
                                 description = stringResource(R.string.crop_description),
                                 onChange = { vm.setQuad(index, it) },
-                                modifier = Modifier.fillMaxSize().padding(24.dp),
+                                modifier = Modifier.fillMaxSize(),
                             )
                         }
                     }
                 }
             } else {
                 val pager = rememberPagerState(initialPage = index) { pages.size }
-                LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect { index = it } }
+                LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect { vm.select(it) } }
                 LaunchedEffect(index) { if (pager.currentPage != index) pager.animateScrollToPage(index) }
                 HorizontalPager(
                     state = pager,
@@ -197,39 +204,46 @@ fun ReviewScreen(
                 pages = pages,
                 pending = pending,
                 selected = index,
-                onSelect = { index = it },
+                onSelect = { vm.select(it) },
                 onAdd = if (step == Step.CORNERS) onAddPage else null,
             )
 
             Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
                 if (step == Step.CORNERS) {
+                    // Whole photo, or back to where the corners started (on the page if it was found).
                     val whole = page.quad == Quad.Full
-                    Row(
-                        Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        ToolButton(Icons.Outlined.Rotate90DegreesCw, stringResource(R.string.rotate), { vm.rotate(index) })
+                    val reset = if (page.start != Quad.Full) page.start else Quad.inset()
+                    // Each button gets an equal share, so on a narrow phone or with large text none is squeezed out.
+                    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp)) {
+                        val share = Modifier.weight(1f)
+                        ToolButton(Icons.Outlined.Rotate90DegreesCw, stringResource(R.string.rotate), { vm.rotate(index) }, share)
                         ToolButton(
                             if (whole) Icons.Outlined.Crop else Icons.Outlined.CropFree,
                             stringResource(if (whole) R.string.reset_corners else R.string.whole_photo),
-                            { vm.setQuad(index, if (whole) Quad.inset() else Quad.Full) },
+                            { vm.setQuad(index, if (whole) reset else Quad.Full) },
+                            share,
                         )
-                        ToolButton(Icons.Outlined.CameraAlt, stringResource(R.string.retake), { onRetake(index) })
+                        ToolButton(Icons.Outlined.CameraAlt, stringResource(R.string.retake), { onRetake(index) }, share)
                         ToolButton(
                             Icons.Outlined.Delete,
                             stringResource(R.string.delete),
                             { vm.delete(index) },
+                            share,
                             tint = MaterialTheme.colorScheme.error,
                         )
                     }
                 } else {
                     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 8.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                        ) {
+                        Row(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 8.dp)) {
                             PageFilter.entries.forEach { f ->
-                                FilterTile(vm, page, f, chosen = page.filter == f, onClick = { vm.setFilter(index, f) })
+                                FilterTile(
+                                    vm,
+                                    page,
+                                    f,
+                                    chosen = page.filter == f,
+                                    onClick = { vm.setFilter(index, f) },
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
                         if (pages.size > 1) {
@@ -256,23 +270,14 @@ fun ReviewScreen(
         )
     }
 
-    if (saving) {
-        Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
-            Surface(shape = RoundedCornerShape(16.dp)) {
-                Row(Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(28.dp))
-                    Text(stringResource(R.string.saving), modifier = Modifier.padding(start = 16.dp))
-                }
-            }
-        }
-    }
+    if (saving) BusyDialog(stringResource(R.string.saving))
 
     if (saveFailed) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { saveFailed = false },
+        AlertDialog(
+            onDismissRequest = vm::saveFailedShown,
             title = { Text(stringResource(R.string.save_failed_title)) },
             text = { Text(stringResource(R.string.save_failed_body)) },
-            confirmButton = { TextButton(onClick = { saveFailed = false }) { Text(stringResource(R.string.ok)) } },
+            confirmButton = { TextButton(onClick = vm::saveFailedShown) { Text(stringResource(R.string.ok)) } },
         )
     }
 }
@@ -319,8 +324,17 @@ private fun Thumbnails(
         itemsIndexed(pages, key = { _, p -> p.id }) { i, p ->
             val picture by produceState<ImageBitmap?>(null, p) { value = vm.result(p)?.asImageBitmap() }
             val chosen = i == selected
+            val label = stringResource(R.string.page_n_of_m, i + 1, pages.size)
             Surface(
-                modifier = Modifier.width(60.dp).height(80.dp).clickable { onSelect(i) },
+                modifier = Modifier
+                    .width(60.dp)
+                    .height(80.dp)
+                    .selectable(selected = chosen, onClick = { onSelect(i) })
+                    // Read as "Page 2 of 5, selected" rather than just "2".
+                    .clearAndSetSemantics {
+                        contentDescription = label
+                        this.selected = chosen
+                    },
                 shape = RoundedCornerShape(6.dp),
                 border = BorderStroke(if (chosen) 3.dp else 1.dp, if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
             ) {
@@ -357,17 +371,28 @@ private fun Thumbnails(
 
 /** One filter: a small picture of this page with that filter, and its name under it. */
 @Composable
-private fun FilterTile(vm: ScanViewModel, page: DraftPage, filter: PageFilter, chosen: Boolean, onClick: () -> Unit) {
+private fun FilterTile(
+    vm: ScanViewModel,
+    page: DraftPage,
+    filter: PageFilter,
+    chosen: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val picture by produceState<ImageBitmap?>(null, page.id, page.version, page.quad, filter) {
         value = vm.filterPreview(page, filter)?.asImageBitmap()
     }
     val accent = MaterialTheme.colorScheme.primary
     Column(
-        Modifier.width(76.dp).clickable(onClick = onClick).semantics { selected = chosen },
+        modifier
+            .clip(RoundedCornerShape(8.dp))
+            .selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // The preview shrinks on narrow screens instead of pushing the last filter off the edge.
         Surface(
-            modifier = Modifier.width(60.dp).height(76.dp),
+            modifier = Modifier.widthIn(max = 60.dp).fillMaxWidth(0.85f).aspectRatio(60f / 76f),
             shape = RoundedCornerShape(6.dp),
             border = BorderStroke(if (chosen) 3.dp else 1.dp, if (chosen) accent else MaterialTheme.colorScheme.outlineVariant),
         ) {

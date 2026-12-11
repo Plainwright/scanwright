@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -14,11 +15,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,9 +49,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.clickable
 import app.plainwright.scan.R
 import app.plainwright.scan.image.Images
@@ -116,6 +125,10 @@ fun DiscardDialog(pages: Int, onDiscard: () -> Unit, onKeep: () -> Unit) {
     )
 }
 
+/**
+ * Asks for a new name. The keyboard's Done key saves too. Saving the name unchanged just closes the dialog,
+ * so the scan doesn't jump to the top of "Last changed" when nothing changed.
+ */
 @Composable
 fun RenameDialog(current: String, onRename: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable(stateSaver = TextFieldValue.Saver) {
@@ -123,6 +136,14 @@ fun RenameDialog(current: String, onRename: (String) -> Unit, onDismiss: () -> U
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    fun submit() {
+        val name = text.text.trim()
+        when {
+            name.isEmpty() -> Unit
+            name == current -> onDismiss()
+            else -> onRename(name)
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rename)) },
@@ -132,14 +153,29 @@ fun RenameDialog(current: String, onRename: (String) -> Unit, onDismiss: () -> U
                 onValueChange = { text = it },
                 singleLine = true,
                 label = { Text(stringResource(R.string.name)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
                 modifier = Modifier.focusRequester(focus),
             )
         },
         confirmButton = {
-            TextButton(enabled = text.text.isNotBlank(), onClick = { onRename(text.text) }) { Text(stringResource(R.string.save)) }
+            TextButton(enabled = text.text.isNotBlank(), onClick = { submit() }) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/** A small box with a spinner and [text], for work the person has to wait for. Back doesn't close it. */
+@Composable
+fun BusyDialog(text: String) {
+    Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
+        Surface(shape = RoundedCornerShape(16.dp)) {
+            Row(Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(28.dp))
+                Text(text, modifier = Modifier.padding(start = 16.dp))
+            }
+        }
+    }
 }
 
 /** Opens Android's share sheet for a PDF made by [DocumentsViewModel.pdfForSharing]. */
@@ -197,7 +233,7 @@ fun ShareChoiceDialog(pageCount: Int, onChoose: (ShareAs) -> Unit, onDismiss: ()
 
 @Composable
 private fun ChoiceRow(icon: ImageVector, title: String, detail: String, onClick: () -> Unit) {
-    androidx.compose.foundation.layout.Row(
+    Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
