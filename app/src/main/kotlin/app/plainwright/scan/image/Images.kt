@@ -8,6 +8,8 @@ import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.net.Uri
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 import app.plainwright.scan.model.Filters
 import app.plainwright.scan.model.PageFilter
 import app.plainwright.scan.model.PageFinder
@@ -52,7 +54,7 @@ object Images {
     fun scaleDown(bitmap: Bitmap, maxSide: Int): Bitmap {
         val size = fitInside(bitmap.width, bitmap.height, maxSide)
         if (size.width == bitmap.width && size.height == bitmap.height) return bitmap
-        val scaled = Bitmap.createScaledBitmap(bitmap, size.width, size.height, true)
+        val scaled = bitmap.scale(size.width, size.height)
         if (scaled !== bitmap) bitmap.recycle()
         return scaled
     }
@@ -74,7 +76,7 @@ object Images {
         val h = size.height.toFloat()
         val matrix = Matrix()
         matrix.setPolyToPoly(q.toPixels(source.width, source.height), 0, floatArrayOf(0f, 0f, w, 0f, w, h, 0f, h), 0, 4)
-        val out = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+        val out = createBitmap(size.width, size.height)
         Canvas(out).apply {
             drawColor(android.graphics.Color.WHITE)
             drawBitmap(source, matrix, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
@@ -100,7 +102,7 @@ object Images {
     fun findPage(photo: Bitmap): Quad? {
         var small = photo
         while (maxOf(small.width, small.height) / 2 >= PageFinder.WORK_SIDE) {
-            val half = Bitmap.createScaledBitmap(small, small.width / 2, small.height / 2, true)
+            val half = small.scale(small.width / 2, small.height / 2)
             if (small !== photo) small.recycle()
             small = half
         }
@@ -109,7 +111,6 @@ object Images {
         val pixels = IntArray(w * h)
         small.getPixels(pixels, 0, w, 0, 0, w, h)
         if (small !== photo) small.recycle()
-        for (i in pixels.indices) pixels[i] = Filters.luma(pixels[i])
         return PageFinder.find(pixels, w, h)
     }
 
