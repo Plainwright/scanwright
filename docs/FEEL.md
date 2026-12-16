@@ -4,16 +4,9 @@ ScanWright replaces CamScanner and Adobe Scan for people who just want to turn p
 People who switch should feel at home on day one: the camera button sits where their thumb expects it, and
 taking, cropping and sharing pages works the way they already know.
 
-This page is written **clean-room**. It describes how those apps behave and where their buttons sit, from a set of
-screenshots of both apps taken on an Android phone in December 2026 (46 of CamScanner, 11 of Adobe Scan) and from using
-them as a normal user. The screenshots are not kept in this repository. No code, artwork, icons or text was copied from
-either app, and nothing here may be. ScanWright writes its own code, uses its own icon and colours, and words things in
-its own voice.
-
-What the screenshots covered: first launch, the home and files screens, the camera and its many modes, the camera
-settings, the sort sheet, the settings pages, sign-in and paywalls. What they did not cover, because no page was scanned:
-the crop screen, the filter screen, a saved document and the share flow. Those rows below come from general use of the
-apps and say so.
+This page is written **clean-room**. It describes how those apps behave and where their buttons sit, as anyone who
+uses them sees it. No code, artwork, icons or text was copied from either app, and nothing here may be. ScanWright
+writes its own code, uses its own icon and colours, and words things in its own voice.
 
 ## What people already know (keep it)
 
@@ -72,7 +65,7 @@ These are the parts of those apps that ScanWright removes on purpose:
 - **0.0.2:** scan with the camera (several pages in a row, flash), import photos, drag four corners to straighten
   each page, rotate, retake, delete, three filters, save on the phone, rename, share as PDF, save PDF to a folder you
   choose, Trash.
-- **0.0.3:** the "feels like home" pass from the screenshots: Single or Batch switch above the shutter, white shutter in
+- **0.0.3:** the "feels like home" pass: Single or Batch switch above the shutter, white shutter in
   a teal ring, labelled Import button, ⋮ camera options with grid lines; "All (n)" header with a six-way sort sheet and
   grid or list view; search by name; names with the time; Enhanced filter and filter previews; share as PDF or JPG
   pictures.

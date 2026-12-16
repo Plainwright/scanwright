@@ -74,7 +74,7 @@ Fixes from using 0.0.3 every day: the rough edges of taking, cropping, saving an
 
 ## [0.0.3] - 2026-12-10
 
-A "feels like home" pass, checked against screenshots of CamScanner and Adobe Scan.
+A "feels like home" pass, checked against how CamScanner and Adobe Scan work.
 
 ### Added
 - Camera: a Single or Batch switch above the shutter. Single (the default) goes straight to the corners after each
@@ -91,7 +91,7 @@ A "feels like home" pass, checked against screenshots of CamScanner and Adobe Sc
   a number.
 - Filters are shown as small previews of the page, in the order Original, Enhanced, Grayscale, Black and white.
 - The shutter is a white circle inside a teal ring, and the gallery button now says Import.
-- docs/FEEL.md rewritten from the screenshots: what each point is based on, and which version matches it.
+- docs/FEEL.md rewritten: what each point is based on, and which version matches it.
 
 ### Permissions
 - Camera only, as in 0.0.2. Still no internet access.
