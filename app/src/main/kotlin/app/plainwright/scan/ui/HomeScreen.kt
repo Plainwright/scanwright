@@ -1,6 +1,15 @@
 package app.plainwright.scan.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Deselect
+import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
@@ -128,25 +137,45 @@ fun HomeScreen(
     var showSort by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var sharing by rememberSaveable { mutableStateOf<String?>(null) }
+    // Choosing several scans: long-press one, or tap the tick-list button above the list.
+    var selecting by rememberSaveable { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var sharingSelected by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
 
-    fun announceTrash(id: String) {
+    fun announceTrash(ids: List<String>) {
         scope.launch {
             val result = snackbar.showSnackbar(
-                resources.getString(R.string.moved_to_trash),
+                resources.getQuantityString(R.plurals.moved_to_trash, ids.size, ids.size),
                 resources.getString(R.string.undo),
                 duration = SnackbarDuration.Short,
             )
-            if (result == SnackbarResult.ActionPerformed) vm.restore(id)
+            if (result == SnackbarResult.ActionPerformed) vm.restore(ids)
         }
+    }
+
+    fun stopSelecting() {
+        selecting = false
+        selected = emptyList()
+    }
+
+    fun toggle(id: String) {
+        selected = if (id in selected) selected - id else selected + id
+    }
+
+    // Scans that left the list (moved to the Trash elsewhere, or hidden by the search) stop being chosen.
+    LaunchedEffect(shown) {
+        val ids = shown?.map { it.id }?.toSet() ?: return@LaunchedEffect
+        if (selected.any { it !in ids }) selected = selected.filter { it in ids }
+        if (all?.isEmpty() == true) stopSelecting()
     }
 
     LaunchedEffect(message) {
         if (message != null) {
-            announceTrash(message.trashedId)
+            announceTrash(listOf(message.trashedId))
             onMessageShown()
         }
     }
@@ -155,10 +184,28 @@ fun HomeScreen(
         searching = false
         vm.setQuery("")
     }
+    // Registered after the search one, so Back first stops choosing scans, then closes the search.
+    BackHandler(enabled = selecting) { stopSelecting() }
 
     Scaffold(
         topBar = {
-            if (searching) {
+            val list = shown.orEmpty()
+            if (selecting) {
+                val allChosen = list.isNotEmpty() && list.all { it.id in selected }
+                SelectionBar(
+                    count = selected.size,
+                    allChosen = allChosen,
+                    onClose = { stopSelecting() },
+                    onSelectAll = { selected = if (allChosen) emptyList() else list.map { it.id } },
+                    onShare = { sharingSelected = true },
+                    onTrash = {
+                        val ids = selected
+                        vm.moveToTrash(ids)
+                        stopSelecting()
+                        announceTrash(ids)
+                    },
+                )
+            } else if (searching) {
                 SearchBar(
                     query = query,
                     focus = focusSearch,
@@ -209,7 +256,8 @@ fun HomeScreen(
             }
         },
         floatingActionButton = {
-            FloatingActionButton(
+            // Hidden while choosing scans, so it covers none of them and can't start a scan by mistake.
+            if (!selecting) FloatingActionButton(
                 onClick = onScan,
                 shape = CircleShape,
                 modifier = Modifier.size(76.dp),
@@ -239,6 +287,7 @@ fun HomeScreen(
                     stringResource(R.string.found_count, list.size)
                 },
                 view = view,
+                onSelect = { selecting = true },
                 onSort = { showSort = true },
                 onToggleView = { vm.setView(if (view == ViewMode.LIST) ViewMode.GRID else ViewMode.LIST) },
             )
@@ -253,8 +302,13 @@ fun HomeScreen(
                 RowAction(Icons.Outlined.DriveFileRenameOutline, stringResource(R.string.rename)) { renaming = doc.id }
                 RowAction(Icons.Outlined.Delete, stringResource(R.string.move_to_trash)) {
                     vm.moveToTrash(doc.id)
-                    announceTrash(doc.id)
+                    announceTrash(listOf(doc.id))
                 }
+            }
+            fun tap(doc: ScanDocument) = if (selecting) toggle(doc.id) else onOpen(doc)
+            fun longPress(doc: ScanDocument) {
+                selecting = true
+                toggle(doc.id)
             }
             if (view == ViewMode.GRID) {
                 LazyVerticalGrid(
@@ -265,7 +319,15 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     gridItems(list, key = { it.id }) { doc ->
-                        DocumentCard(vm, doc, onClick = { onOpen(doc) }, modifier = Modifier.animateItem()) { menu(doc) }
+                        DocumentCard(
+                            vm = vm,
+                            doc = doc,
+                            onClick = { tap(doc) },
+                            onLongClick = { longPress(doc) },
+                            selecting = selecting,
+                            chosen = doc.id in selected,
+                            modifier = Modifier.animateItem(),
+                        ) { menu(doc) }
                     }
                 }
             } else {
@@ -275,7 +337,15 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     items(list, key = { it.id }) { doc ->
-                        DocumentRow(vm = vm, doc = doc, onClick = { onOpen(doc) }, modifier = Modifier.animateItem()) { menu(doc) }
+                        DocumentRow(
+                            vm = vm,
+                            doc = doc,
+                            onClick = { tap(doc) },
+                            onLongClick = { longPress(doc) },
+                            selecting = selecting,
+                            chosen = doc.id in selected,
+                            modifier = Modifier.animateItem(),
+                        ) { menu(doc) }
                     }
                 }
             }
@@ -309,7 +379,7 @@ fun HomeScreen(
                 sharing = null
                 scope.launch {
                     preparingShare = true
-                    val ok = shareScan(context, vm, shareDoc, how)
+                    val ok = shareScans(context, vm, listOf(shareDoc), how)
                     preparingShare = false
                     if (!ok) snackbar.showSnackbar(resources.getString(R.string.share_failed))
                 }
@@ -318,13 +388,74 @@ fun HomeScreen(
         )
     }
 
+    val chosenDocs = shown.orEmpty().filter { it.id in selected }
+    if (sharingSelected && chosenDocs.isNotEmpty()) {
+        ShareChoiceDialog(
+            pageCount = chosenDocs.sumOf { it.pageCount },
+            scanCount = chosenDocs.size,
+            onChoose = { how ->
+                sharingSelected = false
+                scope.launch {
+                    preparingShare = true
+                    val ok = shareScans(context, vm, chosenDocs, how)
+                    preparingShare = false
+                    if (ok) stopSelecting() else snackbar.showSnackbar(resources.getString(R.string.share_failed))
+                }
+            },
+            onDismiss = { sharingSelected = false },
+        )
+    }
+
     // Making a PDF of many pages takes a moment; without this, it looks as if the tap did nothing.
     if (preparingShare) BusyDialog(stringResource(R.string.preparing_share))
 }
 
-/** "All (3)", or "Found (1)" while searching, on the left; sort and list-or-grid on the right. */
+/** The top bar while choosing scans: how many, select all, and Share and Move to Trash for all of them at once. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ListHeader(label: String, view: ViewMode, onSort: () -> Unit, onToggleView: () -> Unit) {
+private fun SelectionBar(
+    count: Int,
+    allChosen: Boolean,
+    onClose: () -> Unit,
+    onSelectAll: () -> Unit,
+    onShare: () -> Unit,
+    onTrash: () -> Unit,
+) {
+    TopAppBar(
+        navigationIcon = {
+            IconButton(onClick = onClose) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.stop_selecting))
+            }
+        },
+        title = {
+            Text(
+                if (count == 0) stringResource(R.string.select_scans) else pluralStringResource(R.plurals.selected_count, count, count),
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        actions = {
+            IconButton(onClick = onSelectAll) {
+                if (allChosen) {
+                    Icon(Icons.Outlined.Deselect, contentDescription = stringResource(R.string.select_none))
+                } else {
+                    Icon(Icons.Outlined.SelectAll, contentDescription = stringResource(R.string.select_all))
+                }
+            }
+            IconButton(onClick = onShare, enabled = count > 0) {
+                Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.share))
+            }
+            IconButton(onClick = onTrash, enabled = count > 0) {
+                Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.move_to_trash))
+            }
+        },
+    )
+}
+
+/** "All (3)", or "Found (1)" while searching, on the left; choose several, sort, and list-or-grid on the right. */
+@Composable
+private fun ListHeader(label: String, view: ViewMode, onSelect: () -> Unit, onSort: () -> Unit, onToggleView: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             label,
@@ -332,6 +463,9 @@ private fun ListHeader(label: String, view: ViewMode, onSort: () -> Unit, onTogg
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
+        IconButton(onClick = onSelect) {
+            Icon(Icons.Outlined.Checklist, contentDescription = stringResource(R.string.select_scans))
+        }
         IconButton(onClick = onSort) {
             Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort))
         }
@@ -438,14 +572,19 @@ fun DocumentCard(
     doc: ScanDocument,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    selecting: Boolean = false,
+    chosen: Boolean = false,
     menu: @Composable RowMenuScope.() -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    val base = MaterialTheme.colorScheme.surfaceContainer
     Surface(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.fillMaxWidth().clip(shape).press(selecting, chosen, onClick, onLongClick, stringResource(R.string.select)),
+        shape = shape,
+        color = if (chosen) chosenTint(base) else base,
+        border = if (chosen) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column {
             val thumb by rememberFileBitmap(vm.store.thumbnail(doc.id), Images.THUMB_SIDE)
@@ -462,16 +601,62 @@ fun DocumentCard(
                         maxLines = 1,
                     )
                 }
-                Box {
-                    IconButton(onClick = { open = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.scan_options, doc.name))
-                    }
-                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                        RowMenuScope { open = false }.menu()
+                if (selecting) {
+                    CheckMark(chosen)
+                } else {
+                    Box {
+                        IconButton(onClick = { open = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.scan_options, doc.name))
+                        }
+                        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                            RowMenuScope { open = false }.menu()
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * A tap opens the scan and a long-press starts choosing scans. While choosing, the whole card or row is a tick box,
+ * and TalkBack says whether it is ticked.
+ */
+private fun Modifier.press(
+    selecting: Boolean,
+    chosen: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+    longClickLabel: String,
+): Modifier =
+    if (selecting) {
+        toggleable(value = chosen, role = Role.Checkbox, onValueChange = { onClick() })
+    } else {
+        combinedClickable(
+            onClick = onClick,
+            onLongClick = onLongClick,
+            onLongClickLabel = if (onLongClick != null) longClickLabel else null,
+        )
+    }
+
+/** A light wash of the accent colour over [base], for a chosen scan. */
+@Composable
+private fun chosenTint(base: Color): Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f).compositeOver(base)
+
+/** The round tick shown in place of the menu button while choosing scans. A picture only: the row says ticked or not. */
+@Composable
+private fun CheckMark(chosen: Boolean) {
+    val accent = MaterialTheme.colorScheme.primary
+    Box(
+        Modifier
+            .padding(12.dp)
+            .size(24.dp)
+            .clip(CircleShape)
+            .background(if (chosen) accent else Color.Transparent)
+            .border(2.dp, if (chosen) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (chosen) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -498,10 +683,19 @@ fun DocumentRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     footer: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    selecting: Boolean = false,
+    chosen: Boolean = false,
     menu: (@Composable RowMenuScope.() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
-    Surface(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+    val shape = RoundedCornerShape(12.dp)
+    val base = MaterialTheme.colorScheme.surface
+    Surface(
+        modifier = modifier.fillMaxWidth().clip(shape).press(selecting, chosen, onClick, onLongClick, stringResource(R.string.select)),
+        shape = shape,
+        color = if (chosen) chosenTint(base) else base,
+    ) {
         Row(Modifier.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val thumb by rememberFileBitmap(vm.store.thumbnail(doc.id), Images.THUMB_SIDE)
             Surface(
@@ -524,7 +718,9 @@ fun DocumentRow(
                     Text(footer, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
             }
-            if (menu != null) {
+            if (selecting) {
+                CheckMark(chosen)
+            } else if (menu != null) {
                 Box {
                     IconButton(onClick = { open = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.scan_options, doc.name))

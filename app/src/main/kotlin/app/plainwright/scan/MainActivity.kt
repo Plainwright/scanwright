@@ -59,14 +59,29 @@ private object Routes {
 private const val MAX_IMPORT = 30
 
 class MainActivity : ComponentActivity() {
+    /** What the widget, an app shortcut or another app's Share asked for, until the screen has acted on it. */
+    private var request by mutableStateOf<LaunchRequest?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A tap on the app icon while ScanWright is already open shows the open window, not a second one on top.
+        if (!isTaskRoot && LaunchRequest.isPlainLaunch(intent)) {
+            finish()
+            return
+        }
+        // Reopened from Recents, Android hands back the intent the window first opened with. The widget tap or the
+        // shared photos it carried were handled then, so they aren't acted on again.
+        val fromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromRecents) request = LaunchRequest.from(intent)
         enableEdgeToEdge()
         setContent {
             PlainwrightTheme(accent = ScanTeal, onAccent = PlainwrightColors.Ink) {
                 val documents: DocumentsViewModel = viewModel()
                 val scan: ScanViewModel = viewModel()
-                var route by rememberSaveable { mutableStateOf(Routes.HOME) }
+                // Photos shared from another app open straight on the review, without the list showing first.
+                var route by rememberSaveable { mutableStateOf(if (request is LaunchRequest.Photos) Routes.REVIEW else Routes.HOME) }
+                // Opened by another app's Share: Back goes back to that app once the scan is saved or thrown away.
+                val openedByShare by rememberSaveable { mutableStateOf(request is LaunchRequest.Photos) }
                 var message by remember { mutableStateOf<HomeMessage?>(null) }
                 var cameraRefused by rememberSaveable { mutableStateOf(false) }
                 val pages by scan.pages.collectAsStateWithLifecycle()
@@ -74,12 +89,19 @@ class MainActivity : ComponentActivity() {
                 val importing by scan.importing.collectAsStateWithLifecycle()
                 val importSkipped by scan.importSkipped.collectAsStateWithLifecycle()
 
+                // Back to the list, or, for photos shared from another app, back to that app.
+                fun leave() {
+                    if (openedByShare) finish() else route = Routes.HOME
+                }
                 // A scan in progress lives only while the app runs; after a restart, or an import where no photo
                 // could be opened, there is nothing to review. The check reads the view model itself, not the
-                // values above: an import that has only just started must count already.
+                // values above: an import that has only just started must count already. A request not yet acted
+                // on (photos shared from another app) is about to fill the review, so it waits for that.
                 LaunchedEffect(route, pages.isEmpty(), pending, importing) {
-                    if (route == Routes.REVIEW && scan.pages.value.isEmpty() && scan.pending.value == 0 && !scan.importing.value) {
-                        route = Routes.HOME
+                    if (route == Routes.REVIEW && request == null && scan.pages.value.isEmpty() && scan.pending.value == 0 &&
+                        !scan.importing.value
+                    ) {
+                        leave()
                     }
                 }
 
@@ -114,10 +136,29 @@ class MainActivity : ComponentActivity() {
                 }
                 fun import() = pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
 
+                LaunchedEffect(request) {
+                    when (val r = request ?: return@LaunchedEffect) {
+                        LaunchRequest.Scan -> {
+                            scan.startRetake(null)
+                            startScan()
+                        }
+                        LaunchRequest.Import -> import()
+                        is LaunchRequest.Photos -> {
+                            if (r.uris.size > MAX_IMPORT) {
+                                val text = resources.getQuantityString(R.plurals.shared_too_many, MAX_IMPORT, MAX_IMPORT)
+                                Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show()
+                            }
+                            scan.import(r.uris.take(MAX_IMPORT))
+                            route = Routes.REVIEW
+                        }
+                    }
+                    request = null
+                }
+
                 when {
                     route == Routes.CAMERA -> CameraScreen(
                         vm = scan,
-                        onClose = { route = Routes.HOME },
+                        onClose = { leave() },
                         onReview = { route = Routes.REVIEW },
                         onImport = { import() },
                     )
@@ -129,7 +170,7 @@ class MainActivity : ComponentActivity() {
                             startScan()
                         },
                         onSaved = { id -> route = Routes.doc(id) },
-                        onDiscarded = { if (!scan.importing.value) route = Routes.HOME },
+                        onDiscarded = { if (!scan.importing.value) leave() },
                     )
                     route == Routes.TRASH -> TrashScreen(vm = documents, onBack = { route = Routes.HOME })
                     route == Routes.ABOUT -> {
@@ -145,6 +186,7 @@ class MainActivity : ComponentActivity() {
                         id = route.removePrefix("doc/"),
                         vm = documents,
                         onBack = { route = Routes.HOME },
+                        onSystemBack = { leave() },
                         onTrashed = { id ->
                             message = HomeMessage(id)
                             route = Routes.HOME
@@ -190,5 +232,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        LaunchRequest.from(intent)?.let { request = it }
     }
 }

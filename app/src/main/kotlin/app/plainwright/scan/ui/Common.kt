@@ -1,6 +1,7 @@
 package app.plainwright.scan.ui
 
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -62,6 +63,8 @@ import app.plainwright.scan.image.Images
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import app.plainwright.scan.MainActivity
+import app.plainwright.scan.data.ScanDocument
 
 /** A picture file loaded in the background, no larger than [maxSide]. Null while it loads or if it is missing. */
 @Composable
@@ -178,47 +181,43 @@ fun BusyDialog(text: String) {
     }
 }
 
-/** Opens Android's share sheet for a PDF made by [DocumentsViewModel.pdfForSharing]. */
-fun sharePdf(context: Context, uri: Uri, title: String) {
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "application/pdf"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, title)
-        clipData = ClipData.newRawUri(title, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(send, context.getString(R.string.share_pdf)))
-}
-
-/** Opens Android's share sheet for page pictures made by [DocumentsViewModel.picturesForSharing]. */
-fun sharePictures(context: Context, uris: List<Uri>, title: String) {
+/**
+ * Opens Android's share sheet for files [DocumentsViewModel] made for sharing: one file with SEND, several with
+ * SEND_MULTIPLE. ScanWright itself is left out of the list, as it takes shared photos in.
+ */
+fun shareFiles(context: Context, uris: List<Uri>, mimeType: String, subject: String) {
     if (uris.isEmpty()) return
     val send = if (uris.size == 1) {
         Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
     } else {
         Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
     }.apply {
-        type = "image/jpeg"
-        putExtra(Intent.EXTRA_SUBJECT, title)
-        clipData = ClipData.newRawUri(title, uris[0]).also { clip -> uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) } }
+        type = mimeType
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        clipData = ClipData.newRawUri(subject, uris[0]).also { clip -> uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) } }
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(send, context.getString(R.string.share)))
+    val chooser = Intent.createChooser(send, context.getString(R.string.share))
+        .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, MainActivity::class.java)))
+    context.startActivity(chooser)
 }
 
 enum class ShareAs { PDF, PICTURES }
 
-/** Asks how to share a scan: as one PDF, or as JPG pictures, one per page. */
+/** Asks how to share one scan or several: as PDF (one file per scan), or as JPG pictures, one per page. */
 @Composable
-fun ShareChoiceDialog(pageCount: Int, onChoose: (ShareAs) -> Unit, onDismiss: () -> Unit) {
+fun ShareChoiceDialog(pageCount: Int, onChoose: (ShareAs) -> Unit, onDismiss: () -> Unit, scanCount: Int = 1) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.share_as)) },
         text = {
             Column {
-                ChoiceRow(Icons.Outlined.PictureAsPdf, stringResource(R.string.share_as_pdf), stringResource(R.string.share_as_pdf_detail)) {
-                    onChoose(ShareAs.PDF)
+                val pdfDetail = if (scanCount == 1) {
+                    stringResource(R.string.share_as_pdf_detail)
+                } else {
+                    pluralStringResource(R.plurals.share_as_pdfs_detail, scanCount, scanCount)
                 }
+                ChoiceRow(Icons.Outlined.PictureAsPdf, stringResource(R.string.share_as_pdf), pdfDetail) { onChoose(ShareAs.PDF) }
                 ChoiceRow(
                     Icons.Outlined.Image,
                     stringResource(R.string.share_as_pictures),
@@ -245,11 +244,13 @@ private fun ChoiceRow(icon: ImageVector, title: String, detail: String, onClick:
     }
 }
 
-/** Makes the PDF or pictures and opens the share sheet. False if they couldn't be made. */
-suspend fun shareScan(context: Context, vm: DocumentsViewModel, document: app.plainwright.scan.data.ScanDocument, how: ShareAs): Boolean =
+/** Makes the PDFs or pictures of [documents] and opens the share sheet. False if they couldn't be made. */
+suspend fun shareScans(context: Context, vm: DocumentsViewModel, documents: List<ScanDocument>, how: ShareAs): Boolean =
     runCatching {
+        val subject = documents.singleOrNull()?.name
+            ?: context.resources.getQuantityString(R.plurals.scans_count, documents.size, documents.size)
         when (how) {
-            ShareAs.PDF -> sharePdf(context, vm.pdfForSharing(document), document.name)
-            ShareAs.PICTURES -> sharePictures(context, vm.picturesForSharing(document), document.name)
+            ShareAs.PDF -> shareFiles(context, vm.pdfsForSharing(documents), "application/pdf", subject)
+            ShareAs.PICTURES -> shareFiles(context, vm.picturesForSharing(documents), "image/jpeg", subject)
         }
     }.isSuccess

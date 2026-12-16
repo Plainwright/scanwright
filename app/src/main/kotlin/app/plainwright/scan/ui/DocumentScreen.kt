@@ -67,8 +67,10 @@ fun DocumentScreen(
     vm: DocumentsViewModel,
     onBack: () -> Unit,
     onTrashed: (String) -> Unit,
+    /** The phone's Back. The same as [onBack], except for a scan just made from another app's photos. */
+    onSystemBack: () -> Unit = onBack,
 ) {
-    BackHandler(onBack = onBack)
+    BackHandler(onBack = onSystemBack)
     val flow = remember(id) { vm.observe(id) }
     val doc by flow.collectAsStateWithLifecycle(null)
     var loaded by remember { mutableStateOf(false) }
@@ -212,7 +214,7 @@ fun DocumentScreen(
                 choosingShare = false
                 scope.launch {
                     working = true
-                    val ok = shareScan(context, vm, d, how)
+                    val ok = shareScans(context, vm, listOf(d), how)
                     working = false
                     if (!ok) snackbar.showSnackbar(resources.getString(R.string.share_failed))
                 }

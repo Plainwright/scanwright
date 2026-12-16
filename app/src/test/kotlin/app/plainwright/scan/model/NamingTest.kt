@@ -18,6 +18,29 @@ class NamingTest {
     }
 
     @Test
+    fun filesSharedTogetherNeverShareAName() {
+        assertEquals(
+            listOf("Receipt.pdf", "Receipt (2).pdf", "Tax.pdf", "receipt (3).pdf"),
+            Naming.distinctFileNames(listOf("Receipt.pdf", "Receipt.pdf", "Tax.pdf", "receipt.pdf")),
+        )
+        // A name that already ends in a number is skipped over, not doubled up.
+        assertEquals(
+            listOf("Receipt.pdf", "Receipt (2).pdf", "Receipt (3).pdf"),
+            Naming.distinctFileNames(listOf("Receipt.pdf", "Receipt (2).pdf", "Receipt.pdf")),
+        )
+        // Page 2 of "Letter" and a one-page scan called "Letter 2" would both be "Letter 2.jpg".
+        val pictures = Naming.distinctFileNames(
+            listOf(
+                Naming.pictureFileName("Letter", 1, 2),
+                Naming.pictureFileName("Letter", 2, 2),
+                Naming.pictureFileName("Letter 2", 1, 1),
+            ),
+        )
+        assertEquals(listOf("Letter 1.jpg", "Letter 2.jpg", "Letter 2 (2).jpg"), pictures)
+        assertEquals(listOf("notes", "notes (2)"), Naming.distinctFileNames(listOf("notes", "notes")))
+    }
+
+    @Test
     fun aSecondScanInTheSameMinuteGetsANumber() {
         assertEquals("Scan 10 Dec 2026 09.00 (2)", Naming.newScanName(now, listOf("Scan 10 Dec 2026 09.00"), zone))
         assertEquals(
