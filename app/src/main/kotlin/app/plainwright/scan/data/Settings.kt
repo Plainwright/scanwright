@@ -27,6 +27,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(GRID, false)
         set(value) = prefs.edit { putBoolean(GRID, value) }
 
+    /** A click when a photo is taken. Off unless chosen, as in the scanners people know. */
+    var sound: Boolean
+        get() = prefs.getBoolean(SOUND, false)
+        set(value) = prefs.edit { putBoolean(SOUND, value) }
+
     private inline fun <reified T : Enum<T>> enumOr(name: String?, fallback: T): T =
         enumValues<T>().firstOrNull { it.name == name } ?: fallback
 
@@ -35,5 +40,6 @@ class Settings(context: Context) {
         const val VIEW = "view"
         const val BATCH = "batch"
         const val GRID = "grid"
+        const val SOUND = "sound"
     }
 }

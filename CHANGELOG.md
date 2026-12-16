@@ -3,6 +3,39 @@
 Everything added, changed or removed in ScanWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.0.5] - 2026-12-16
+
+Widgets and sharing: start a scan without opening the app first, take in photos shared from other apps, and share or
+trash several scans at once.
+
+### Added
+- A home-screen widget: Scan opens the camera and the picture button opens the photo picker. It starts two cells wide
+  and can be made wider or taller.
+- App shortcuts: long-press the ScanWright icon for New scan or Import photos. Neither throws away a scan you are
+  still reviewing.
+- Share photos to ScanWright from the gallery, Files or any other app: up to 30 at a time open as the pages of a new
+  scan. Once it is saved or thrown away, Back returns to the app the photos came from.
+- Choose several scans: long-press one, or tap the new tick-list button above the list. Then share them all (one PDF
+  per scan, or every page as a picture) or move them to the Trash together, with Undo. Select all is in the top bar,
+  and Back stops choosing.
+- Shutter sound, in the camera's ⋮ menu. It is off unless you turn it on. Where the law asks for a shutter sound, it
+  always plays and the switch is left out.
+
+### Changed
+- ScanWright no longer lists itself in its own share sheet.
+- Files shared together never share a name: a repeat gets " (2)", " (3)" and so on, so none overwrites another.
+
+### Accessibility
+- While choosing scans, TalkBack reads each scan as a tick box, ticked or not. Long-press is offered as "Select".
+- Shutter sound is announced as a switch, on or off.
+
+### Development
+- CI now runs lint as well as the build and the unit tests.
+
+### Permissions
+- Camera only, as in 0.0.4. Still no internet access. Photos shared from another app come with a one-time pass to
+  read them, so no storage permission is needed.
+
 ## [0.0.4] - 2026-12-11
 
 Fixes from using 0.0.3 every day: the rough edges of taking, cropping, saving and sharing pages.

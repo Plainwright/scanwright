@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App shortcut icon: the white line drawing on ScanWright teal, like the app icon. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/scan_teal" />
+    <foreground>
+        <inset android:drawable="@drawable/ic_glyph_photos" android:inset="30%" />
+    </foreground>
+</adaptive-icon>

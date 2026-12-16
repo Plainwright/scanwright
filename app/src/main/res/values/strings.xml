@@ -36,7 +36,19 @@
     <string name="sort_name_z_to_a">Name, Z to A</string>
     <string name="show_grid">Show as grid</string>
     <string name="show_list">Show as list</string>
-    <string name="moved_to_trash">Scan moved to the Trash</string>
+    <plurals name="moved_to_trash">
+        <item quantity="one">Scan moved to the Trash</item>
+        <item quantity="other">%d scans moved to the Trash</item>
+    </plurals>
+    <string name="select">Select</string>
+    <string name="select_scans">Select scans</string>
+    <string name="stop_selecting">Stop selecting</string>
+    <string name="select_all">Select all</string>
+    <string name="select_none">Select none</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
     <string name="undo">Undo</string>
 
     <!-- Camera -->
@@ -47,6 +59,7 @@
     <string name="batch">Batch</string>
     <string name="camera_options">Camera options</string>
     <string name="grid_lines">Grid lines</string>
+    <string name="shutter_sound">Shutter sound</string>
     <string name="flash_off">Flash off</string>
     <string name="flash_auto">Flash automatic</string>
     <string name="flash_on">Flash on</string>
@@ -59,6 +72,10 @@
     <string name="open_settings">Open Settings</string>
     <string name="not_now">Not now</string>
     <string name="adding_photos">Adding photos…</string>
+    <plurals name="shared_too_many">
+        <item quantity="one">Only the first photo was added. Share the rest as another scan.</item>
+        <item quantity="other">Only the first %d photos were added. Share the rest as another scan.</item>
+    </plurals>
     <plurals name="import_skipped">
         <item quantity="one">One photo couldn’t be opened, so it wasn’t added.</item>
         <item quantity="other">%d photos couldn’t be opened, so they weren’t added.</item>
@@ -98,10 +115,13 @@
 
     <!-- One scan -->
     <string name="share">Share</string>
-    <string name="share_pdf">Share as PDF</string>
     <string name="share_as">Share as</string>
     <string name="share_as_pdf">PDF</string>
     <string name="share_as_pdf_detail">All pages in one file</string>
+    <plurals name="share_as_pdfs_detail">
+        <item quantity="one">One file</item>
+        <item quantity="other">One file per scan, %d in all</item>
+    </plurals>
     <string name="share_as_pictures">Pictures (JPG)</string>
     <plurals name="share_as_pictures_detail">
         <item quantity="one">%d picture</item>
@@ -116,6 +136,11 @@
     <string name="name">Name</string>
     <string name="cancel">Cancel</string>
     <string name="move_to_trash">Move to Trash</string>
+
+    <!-- Home-screen widget -->
+    <string name="widget_label">Scan</string>
+    <string name="widget_scan">Scan</string>
+    <string name="widget_description">Start a scan or import photos straight from your home screen.</string>
 
     <!-- Trash -->
     <string name="trash_info">Scans in the Trash are deleted for good after 30 days.</string>

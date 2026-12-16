@@ -67,6 +67,14 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         settings.grid = value
     }
 
+    private val _sound = MutableStateFlow(settings.sound)
+    val sound: StateFlow<Boolean> = _sound.asStateFlow()
+
+    fun setSound(value: Boolean) {
+        _sound.value = value
+        settings.sound = value
+    }
+
     private val _pages = MutableStateFlow<List<DraftPage>>(emptyList())
     val pages: StateFlow<List<DraftPage>> = _pages.asStateFlow()
 

@@ -81,9 +81,16 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { dao.rename(id, clean, System.currentTimeMillis()) }
     }
 
-    fun moveToTrash(id: String) = viewModelScope.launch { dao.moveToTrash(id, System.currentTimeMillis()) }
+    fun moveToTrash(id: String) = moveToTrash(listOf(id))
 
-    fun restore(id: String) = viewModelScope.launch { dao.restore(id) }
+    fun moveToTrash(ids: Collection<String>) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        ids.forEach { dao.moveToTrash(it, now) }
+    }
+
+    fun restore(id: String) = restore(listOf(id))
+
+    fun restore(ids: Collection<String>) = viewModelScope.launch { ids.forEach { dao.restore(it) } }
 
     fun deleteForever(id: String) = viewModelScope.launch(Dispatchers.IO) { deleteFiles(listOf(id)) }
 
@@ -95,19 +102,27 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
         ids.forEach(store::delete)
     }
 
-    /** Makes the PDF in the app's cache and returns a link other apps may read, for the share sheet. */
-    suspend fun pdfForSharing(document: ScanDocument): Uri = withContext(Dispatchers.IO) {
-        val file = File(freshShareFolder(), Naming.pdfFileName(document.name))
-        file.outputStream().use { PdfWriter.write(store.pages(document), it) }
-        linkFor(file)
+    /** Makes one PDF per scan in the app's cache and returns links other apps may read, for the share sheet. */
+    suspend fun pdfsForSharing(documents: List<ScanDocument>): List<Uri> = withContext(Dispatchers.IO) {
+        val folder = freshShareFolder()
+        val names = Naming.distinctFileNames(documents.map { Naming.pdfFileName(it.name) })
+        documents.zip(names).map { (document, name) ->
+            val file = File(folder, name)
+            file.outputStream().use { PdfWriter.write(store.pages(document), it) }
+            linkFor(file)
+        }
     }
 
-    /** Copies of the pages as JPG pictures, named after the scan, with links for the share sheet. */
-    suspend fun picturesForSharing(document: ScanDocument): List<Uri> = withContext(Dispatchers.IO) {
+    /** Copies of every page as JPG pictures, named after their scan, with links for the share sheet. */
+    suspend fun picturesForSharing(documents: List<ScanDocument>): List<Uri> = withContext(Dispatchers.IO) {
         val folder = freshShareFolder()
-        store.pages(document).mapIndexed { i, page ->
-            val copy = File(folder, Naming.pictureFileName(document.name, i + 1, document.pageCount))
-            page.copyTo(copy, overwrite = true)
+        val pages = documents.flatMap { document ->
+            store.pages(document).mapIndexed { i, page -> page to Naming.pictureFileName(document.name, i + 1, document.pageCount) }
+        }
+        val names = Naming.distinctFileNames(pages.map { it.second })
+        pages.zip(names).map { (page, name) ->
+            val copy = File(folder, name)
+            page.first.copyTo(copy, overwrite = true)
             linkFor(copy)
         }
     }

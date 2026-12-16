@@ -35,6 +35,23 @@ object Naming {
     fun pictureFileName(name: String, page: Int, pageCount: Int): String =
         safe(name) + (if (pageCount > 1) " $page" else "") + ".jpg"
 
+    /**
+     * The file names again, with " (2)", " (3)" and so on before the extension of any that repeat, so files shared
+     * together don't overwrite each other. Upper and lower case count as the same, as many phones and computers do.
+     */
+    fun distinctFileNames(names: List<String>): List<String> {
+        val used = HashSet<String>()
+        return names.map { name ->
+            val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+            val stem = name.substring(0, dot)
+            val ext = name.substring(dot)
+            var candidate = name
+            var n = 2
+            while (!used.add(candidate.lowercase(Locale.ROOT))) candidate = "$stem (${n++})$ext"
+            candidate
+        }
+    }
+
     private fun safe(name: String): String {
         val clean = name.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").trim().trim('.').take(100).trim()
         return clean.ifEmpty { "Scan" }

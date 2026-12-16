@@ -66,6 +66,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import android.media.MediaActionSound
+import androidx.camera.core.CameraInfo
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -115,6 +119,14 @@ fun CameraScreen(
     val count = pages.size + pending
     val batch by vm.batch.collectAsStateWithLifecycle()
     val grid by vm.grid.collectAsStateWithLifecycle()
+    val sound by vm.sound.collectAsStateWithLifecycle()
+    // In some countries the law asks for a shutter sound. There it always plays, and the switch is left out.
+    val soundRequired = remember { CameraInfo.mustPlayShutterSound() }
+    val shutter = remember { MediaActionSound() }
+    DisposableEffect(shutter) {
+        shutter.load(MediaActionSound.SHUTTER_CLICK)
+        onDispose { shutter.release() }
+    }
     var menuOpen by remember { mutableStateOf(false) }
 
     var flash by rememberSaveable { mutableIntStateOf(ImageCapture.FLASH_MODE_OFF) }
@@ -194,6 +206,12 @@ fun CameraScreen(
         capture.takePicture(
             ContextCompat.getMainExecutor(context),
             object : ImageCapture.OnImageCapturedCallback() {
+                // The moment the photo is taken, so the click matches it. The camera may have closed by then, and
+                // a released sound can't play, so that case is let go quietly.
+                override fun onCaptureStarted() {
+                    if (sound || soundRequired) runCatching { shutter.play(MediaActionSound.SHUTTER_CLICK) }
+                }
+
                 override fun onCaptureSuccess(image: ImageProxy) {
                     vm.addCapture(image)
                     if (goToReview) onReview()
@@ -250,6 +268,23 @@ fun CameraScreen(
                                 toggleableState = ToggleableState(grid)
                             },
                         )
+                        if (!soundRequired) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.shutter_sound)) },
+                                leadingIcon = {
+                                    Icon(
+                                        if (sound) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff,
+                                        contentDescription = null,
+                                    )
+                                },
+                                trailingIcon = { Switch(checked = sound, onCheckedChange = null) },
+                                onClick = { vm.setSound(!sound) },
+                                modifier = Modifier.semantics {
+                                    role = Role.Switch
+                                    toggleableState = ToggleableState(sound)
+                                },
+                            )
+                        }
                     }
                 }
             }

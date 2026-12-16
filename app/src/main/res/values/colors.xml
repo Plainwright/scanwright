@@ -3,4 +3,7 @@
     <color name="scan_teal">#0D9488</color>
     <color name="paper">#F2EEE6</color>
     <color name="night">#1B1915</color>
+    <!-- Text and line drawings on teal: the Plainwright ink, and a faint line of it. -->
+    <color name="ink">#15130F</color>
+    <color name="ink_line">#3315130F</color>
 </resources>
