@@ -1,0 +1,1 @@
+First test release, with the same features as 0.0.6. The APK is signed with Plainwright's own key and comes with a SHA-256 checksum. No ads, no account, and still no internet access.
