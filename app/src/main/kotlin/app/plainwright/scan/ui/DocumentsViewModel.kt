@@ -25,6 +25,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/** How many scans one query deletes at most (SQLite on Android 9 to 11 takes up to 999 values). */
+private const val DELETE_BATCH = 500
+
 /** The scans list, one scan's pages, the Trash, and turning a scan into a PDF. */
 class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
     private val sw = app as ScanWrightApp
@@ -98,7 +101,8 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun deleteFiles(ids: List<String>) {
         if (ids.isEmpty()) return
-        dao.deleteForever(ids)
+        // In batches: Android 9 to 11 allow at most 999 values in one query, and a full Trash can hold more.
+        ids.chunked(DELETE_BATCH).forEach { dao.deleteForever(it) }
         ids.forEach(store::delete)
     }
 

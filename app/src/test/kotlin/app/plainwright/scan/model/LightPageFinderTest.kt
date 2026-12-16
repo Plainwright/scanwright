@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class PageFinderTest {
+class LightPageFinderTest {
     private val w = 200
     private val h = 150
 
@@ -35,7 +35,7 @@ class PageFinderTest {
     @Test
     fun findsAWhitePageOnADarkDesk() {
         val pixels = photo(listOf(40f to 30f, 160f to 30f, 160f to 120f, 40f to 120f))
-        val quad = PageFinder.find(pixels, w, h)
+        val quad = LightPageFinder.find(pixels, w, h)
         assertNotNull(quad)
         assertNear(0.2f, 0.2f, quad!!.topLeft)
         assertNear(0.8f, 0.2f, quad.topRight)
@@ -51,7 +51,7 @@ class PageFinderTest {
             pixels[y * w + x] = 30
             pixels[(y + 1) * w + x] = 30
         }
-        val quad = PageFinder.find(pixels, w, h)
+        val quad = LightPageFinder.find(pixels, w, h)
         assertNotNull(quad)
         assertNear(0.2f, 0.2f, quad!!.topLeft)
         assertNear(0.8f, 0.8f, quad.bottomRight)
@@ -60,7 +60,7 @@ class PageFinderTest {
     @Test
     fun findsATiltedPage() {
         val corners = listOf(60f to 20f, 170f to 40f, 140f to 135f, 30f to 115f)
-        val quad = PageFinder.find(photo(corners), w, h)
+        val quad = LightPageFinder.find(photo(corners), w, h)
         assertNotNull(quad)
         assertNear(60f / w, 20f / h, quad!!.topLeft)
         assertNear(170f / w, 40f / h, quad.topRight)
@@ -71,7 +71,7 @@ class PageFinderTest {
 
     @Test
     fun aPageRunningOffThePhotoReachesTheEdge() {
-        val quad = PageFinder.find(photo(listOf(-10f to 20f, 150f to 20f, 150f to 160f, -10f to 160f)), w, h)
+        val quad = LightPageFinder.find(photo(listOf(-10f to 20f, 150f to 20f, 150f to 160f, -10f to 160f)), w, h)
         assertNotNull(quad)
         assertEquals(0f, quad!!.topLeft.x, 0.001f)
         assertEquals(1f, quad.bottomLeft.y, 0.001f)
@@ -80,15 +80,15 @@ class PageFinderTest {
 
     @Test
     fun givesUpOnAPlainPhoto() {
-        assertNull(PageFinder.find(IntArray(w * h) { 128 }, w, h))
+        assertNull(LightPageFinder.find(IntArray(w * h) { 128 }, w, h))
         // Some light and dark, but too little difference to be sure.
-        assertNull(PageFinder.find(photo(listOf(40f to 30f, 160f to 30f, 160f to 120f, 40f to 120f), page = 120, background = 100), w, h))
+        assertNull(LightPageFinder.find(photo(listOf(40f to 30f, 160f to 30f, 160f to 120f, 40f to 120f), page = 120, background = 100), w, h))
     }
 
     @Test
     fun givesUpOnSomethingTooSmallOrNotPageShaped() {
         // A small light square: a sticky note, a reflection.
-        assertNull(PageFinder.find(photo(listOf(90f to 65f, 110f to 65f, 110f to 85f, 90f to 85f)), w, h))
+        assertNull(LightPageFinder.find(photo(listOf(90f to 65f, 110f to 65f, 110f to 85f, 90f to 85f)), w, h))
         // A round light patch (a lamp's glare on the table) spills well past the shape its outermost points make.
         val glare = IntArray(w * h) { i ->
             val dx = i % w - 100f
@@ -96,7 +96,7 @@ class PageFinderTest {
             val r = kotlin.math.sqrt(dx * dx + dy * dy)
             if (r < 70f) 220 else 70
         }
-        assertNull(PageFinder.find(glare, w, h))
+        assertNull(LightPageFinder.find(glare, w, h))
     }
 
     @Test
@@ -104,11 +104,11 @@ class PageFinderTest {
         // Light everywhere with dark writing: no table to see, so nothing to go on.
         val pixels = IntArray(w * h) { 220 }
         for (y in 20 until 130 step 6) for (x in 20 until 180) pixels[y * w + x] = 30
-        assertNull(PageFinder.find(pixels, w, h))
+        assertNull(LightPageFinder.find(pixels, w, h))
     }
 
     @Test
     fun tinyPicturesAreLeftAlone() {
-        assertNull(PageFinder.find(IntArray(16) { 200 }, 4, 4))
+        assertNull(LightPageFinder.find(IntArray(16) { 200 }, 4, 4))
     }
 }

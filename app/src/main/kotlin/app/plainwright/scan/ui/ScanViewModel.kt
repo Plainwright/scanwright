@@ -35,9 +35,12 @@ data class DraftPage(
     val filter: PageFilter = PageFilter.ORIGINAL,
     /** Goes up when the photo file itself changes (rotated), so cached pictures are made again. */
     val version: Int = 0,
-    /** Where the corners started, for Reset corners: on the page if it was found, else a little inside the edges. */
+    /** Where the corners started, for Reset corners: on the page if it was found, else the whole photo. */
     val start: Quad = quad,
-)
+) {
+    /** True when ScanWright found the page in the photo; false when the corners started at the whole photo. */
+    val found: Boolean get() = start != Quad.Full
+}
 
 /**
  * The scan in progress: pages taken or imported, until it is saved as a document or thrown away.
@@ -139,7 +142,8 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * A photo from the camera: turned upright, shrunk to [Images.MAX_SIDE] and kept until the scan is saved.
-     * Its corners start on the page if it stands out from the table, otherwise a little inside the edges.
+     * Its corners start on the page's edges if they can be found, otherwise at the whole photo. All of it runs
+     * on a background thread, one photo at a time.
      */
     fun addCapture(image: ImageProxy) {
         val replace = _retakeIndex.value
@@ -149,8 +153,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val bitmap = image.use { Images.rotate(it.toBitmap(), it.imageInfo.rotationDegrees) }
                 val photo = Images.scaleDown(bitmap, Images.MAX_SIDE)
-                val corners = runCatching { Images.findPage(photo) }.getOrNull() ?: Quad.inset()
-                addBitmap(photo, corners, replace)
+                addBitmap(photo, startCorners(photo), replace)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
@@ -162,7 +165,8 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Photos picked from the gallery. Their corners start at the whole photo, as they are often cropped already.
+     * Photos picked from the gallery or shared from another app. Their corners start on the page's edges, as for
+     * camera photos; a photo with no page in it (or one already cropped to the page) starts at the whole photo.
      * [importing] is true until they are all in.
      */
     fun import(uris: List<Uri>) {
@@ -176,7 +180,8 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(oneAtATime) {
                     for (uri in uris) {
                         runCatching {
-                            addBitmap(Images.decodeUri(resolver, uri, Images.MAX_SIDE), Quad.Full, null)
+                            val photo = Images.decodeUri(resolver, uri, Images.MAX_SIDE)
+                            addBitmap(photo, startCorners(photo), null)
                             added++
                         }
                     }
@@ -191,6 +196,9 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     fun importNoticeShown() {
         _importSkipped.value = 0
     }
+
+    /** Where the corners start on a new photo: on the page if it can be found, else the whole photo. */
+    private fun startCorners(photo: Bitmap): Quad = runCatching { Images.findPage(photo) }.getOrNull() ?: Quad.Full
 
     private fun addBitmap(bitmap: Bitmap, quad: Quad, replace: Int?) {
         val id = UUID.randomUUID().toString()

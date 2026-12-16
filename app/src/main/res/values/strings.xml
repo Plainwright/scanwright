@@ -86,6 +86,7 @@
     <string name="choose_filter">Choose a look</string>
     <string name="page_n_of_m">Page %1$d of %2$d</string>
     <string name="crop_description">Page photo. Drag the four round handles onto the corners of the page.</string>
+    <string name="no_page_found">No page edges found. Drag the corners onto the page, or keep the whole photo.</string>
     <string name="page_preview">Page as it will be saved</string>
     <string name="next">Next</string>
     <string name="save">Save</string>

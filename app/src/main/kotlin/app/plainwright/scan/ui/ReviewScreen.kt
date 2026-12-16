@@ -3,6 +3,7 @@ package app.plainwright.scan.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,11 +64,15 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plainwright.scan.R
@@ -182,6 +187,7 @@ fun ReviewScreen(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
+                        if (!page.found && page.quad == Quad.Full) NoPageFound(Modifier.align(Alignment.BottomCenter))
                     }
                 }
             } else {
@@ -287,6 +293,26 @@ fun filterName(filter: PageFilter): Int = when (filter) {
     PageFilter.ENHANCED -> R.string.filter_enhanced
     PageFilter.GRAYSCALE -> R.string.filter_grayscale
     PageFilter.BLACK_AND_WHITE -> R.string.filter_black_and_white
+}
+
+/**
+ * Says no page was found, over the bottom of the photo, until a corner is moved. Plain text with a background
+ * rather than a Surface, so a corner under it can still be dragged.
+ */
+@Composable
+private fun NoPageFound(modifier: Modifier = Modifier) {
+    Text(
+        stringResource(R.string.no_page_found),
+        modifier = modifier
+            .padding(start = 48.dp, end = 48.dp, bottom = 8.dp)
+            .widthIn(max = 360.dp)
+            .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        color = MaterialTheme.colorScheme.inverseOnSurface,
+        style = MaterialTheme.typography.bodySmall,
+        textAlign = TextAlign.Center,
+    )
 }
 
 /** A page straightened and filtered, as it will be saved. */
@@ -404,7 +430,7 @@ private fun FilterTile(
             style = MaterialTheme.typography.labelMedium,
             color = if (chosen) accent else MaterialTheme.colorScheme.onSurface,
             fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            textAlign = TextAlign.Center,
             maxLines = 2,
         )
     }

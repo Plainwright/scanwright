@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
+import androidx.core.graphics.scale
 import app.plainwright.scan.model.PdfLayout
 import java.io.File
 import java.io.OutputStream
@@ -17,7 +18,7 @@ object PdfWriter {
                 val bitmap = Images.decodeFile(file, Images.MAX_SIDE) ?: return@forEachIndexed
                 val placement = PdfLayout.place(bitmap.width, bitmap.height)
                 val pixels = PdfLayout.imagePixels(placement, bitmap.width, bitmap.height)
-                val image = if (pixels.width == bitmap.width) bitmap else Bitmap.createScaledBitmap(bitmap, pixels.width, pixels.height, true)
+                val image = if (pixels.width == bitmap.width) bitmap else bitmap.scale(pixels.width, pixels.height)
                 val info = PdfDocument.PageInfo.Builder(placement.pageWidth, placement.pageHeight, index + 1).create()
                 val page = pdf.startPage(info)
                 page.canvas.drawColor(android.graphics.Color.WHITE)

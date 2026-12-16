@@ -4,7 +4,7 @@
 
 A free, open-source document scanner for Android, part of [Plainwright](https://plainwright.app): everyday apps with no ads, no paywalls and no account.
 
-> **Status: in development, version 0.0.5.** There is no release yet. Scanning with the camera (one page or a batch), importing photos or taking them in from another app's Share, cropping, four filters, search and sort, the Trash, sharing one or several scans as PDF or JPG, and a home-screen widget work. The features below are the plan for Plainwright 1.0 and may change before release.
+> **Status: in development, version 0.0.6.** There is no release yet. Scanning with the camera (one page or a batch), importing photos or taking them in from another app's Share, finding the page's edges by itself, cropping, four filters, search and sort, the Trash, sharing one or several scans as PDF or JPG, and a home-screen widget work. The features below are the plan for Plainwright 1.0 and may change before release.
 > To hear when it's out, join the list at [plainwright.app](https://plainwright.app/#join).
 
 ScanWright turns paper into clean PDFs with your camera. It finds the page edges, straightens the page and makes the text easy to read. It also reads the text on the page, so you can search your scans later.

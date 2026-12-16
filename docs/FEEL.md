@@ -10,8 +10,7 @@ writes its own code, uses its own icon and colours, and words things in its own 
 
 ## What people already know (keep it)
 
-"0.0.2" means ScanWright 0.0.2 already worked this way; "0.0.3", "0.0.4" and "0.0.5" mean that version changed to
-match.
+"0.0.2" means ScanWright 0.0.2 already worked this way; "0.0.3" to "0.0.6" mean that version changed to match.
 
 | Habit | Seen in | ScanWright |
 |---|---|---|
@@ -33,7 +32,7 @@ match.
 | The pages taken so far show as a small picture at the bottom right | Adobe Scan | Last page with the page count on top; tap it to review. **0.0.2** |
 | Camera refused: a short reason and a button straight to the phone's settings | Adobe Scan | A dialog with the reason, Open Settings and Import photos. **0.0.2** |
 | Drag round handles onto the four page corners; the page is straightened (general use) | both | Same, with the area outside the corners dimmed. **0.0.2** |
-| The corners start on the page the app found in the photo (general use) | both | A simple first guess when the page is clearly lighter than the table; otherwise a little inside the edges. **0.0.4** (full edge detection later) |
+| The corners start on the page the app found in the photo, for photos taken and photos imported alike (general use) | both | Found from the page's straight edges, on most tables and in uneven light, for camera photos and imports. When nothing is found the corners start at the whole photo and a note says so. **0.0.6** (0.0.4 only found a light page on a dark table) |
 | While a corner is dragged, a magnifier shows the spot under the finger (general use) | both | Round magnifier at the top, on the side away from the finger. **0.0.4** |
 | Rotate, retake or delete a page before saving, with a strip of page thumbnails and a + to add more (general use) | both | Same. **0.0.2** |
 | Filters shown as a row of small previews of the page with names under them: the original first, then a brightened colour version, greyscale and black and white (general use) | both | Original, Enhanced, Grayscale, Black and white, as small previews of the page. **0.0.3** (0.0.2 had three filters as plain chips) |
@@ -75,7 +74,9 @@ These are the parts of those apps that ScanWright removes on purpose:
 - **0.0.5:** widgets and sharing: a home-screen widget and long-press app shortcuts for New scan and Import photos;
   photos shared from any app open as a new scan; choose several scans to share or move to the Trash together; a
   shutter sound switch.
-- **Not yet, still to come:** full automatic page edge detection (both apps find the page in any light; ScanWright's
-  first guess only works when the page is lighter than the table, and imports still start at the whole photo),
-  automatic capture when the page is steady, camera modes for ID cards, books, whiteboards and QR codes, folders,
+- **0.0.6:** the page is found by itself: the corners start on the page's edges for camera photos and imports,
+  on most tables and in uneven light; when nothing is found they start at the whole photo, with a note. White
+  paper on a white table in bright light and busy patterns can still fool it.
+- **Not yet, still to come:** the page's outline shown live in the camera before the photo is taken (both apps do
+  this), automatic capture when the page is steady, camera modes for ID cards, books, whiteboards and QR codes, folders,
   importing PDF files, reordering pages, adding pages to a saved scan, and text recognition so scans can be searched.

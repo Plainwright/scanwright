@@ -3,6 +3,45 @@
 Everything added, changed or removed in ScanWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.0.6] - 2026-12-16
+
+ScanWright finds the page by itself: the four corners start on the page's edges, for photos taken with the camera
+and photos imported alike. Drag them as before to correct them.
+
+### Added
+- Page edges found automatically. ScanWright looks for the page's straight edges and starts the corners on them: on
+  a dark desk, a wooden table or a pale one, in uneven light, with the page turned or seen at an angle, or with a
+  thumb over its edge. Where the page runs off the photo, its corners there go to the photo's edge. It can still
+  miss, mostly with white paper on a white table in bright, uneven light, or on a busy pattern such as a checked
+  cloth: drag the corners as before, or tap Whole photo.
+- Photos imported from the gallery or shared from another app get the same. Before, they always started at the
+  whole photo. A picture that is already just the page, such as an earlier scan, usually still starts whole; one
+  with a large photo printed on it may get its corners on that photo.
+- When no page is found, the corners start at the whole photo and a note at the bottom says so: drag the corners
+  onto the page, or keep the whole photo. The note goes once a corner is moved. Before, camera photos started a
+  little inside the edges.
+
+### Changed
+- The 0.0.4 first guess, a page clearly lighter than the table, is kept as a second try for curled pages whose
+  edges aren't straight.
+- Reset corners goes back to the edges found; Whole photo is still one tap away.
+
+### Fixed
+- Emptying a Trash that holds more than 999 scans now works on Android 9 to 11 too.
+
+### Accessibility
+- TalkBack reads the "No page edges found" note when a page without found edges comes up.
+
+### Development
+- Finding the page is ScanWright's own code, about 700 lines of Kotlin: no library, no Google Play services,
+  nothing downloaded. It runs off the main thread on a 640 by 480 copy of the photo, and the release APK grows by
+  about 16 KB.
+- 21 new unit tests on made-up photos of pages: tables of several kinds, pages turned, seen at an angle, running off
+  the photo or held with a thumb, uneven light, and pages, forms and printed lines with no sheet edge in view.
+
+### Permissions
+- Camera only, as in 0.0.5. Still no internet access.
+
 ## [0.0.5] - 2026-12-16
 
 Widgets and sharing: start a scan without opening the app first, take in photos shared from other apps, and share or
