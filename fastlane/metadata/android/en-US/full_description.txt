@@ -1,0 +1,14 @@
+ScanWright turns paper into clean PDFs with the camera. It finds the page, straightens it and makes the text easy to read.
+
+What it does:
+* Scan with the camera, one page or a batch, or import photos you already took, also from another app's Share
+* Finds the page's edges by itself; drag the four corners to fix them
+* Four filters: Original, Enhanced, Grayscale, and Black and white
+* Search and sort your scans, in a grid or a list
+* Share one or several scans as PDF or JPG, or save a PDF to a folder you choose
+* A Trash that keeps deleted scans for 30 days
+* A home-screen widget and app shortcuts for New scan and Import photos
+
+Permissions: the camera, asked the first time you scan. Nothing else, not even internet access, so your scans stay on the device unless you share them.
+
+ScanWright is part of Plainwright: everyday apps with no ads, no paywalls, no trackers and no account. It is free software under the GNU General Public License v3.0, and still in development, so more features will come before version 1.0.

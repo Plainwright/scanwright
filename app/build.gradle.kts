@@ -4,6 +4,13 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Release signing. The key never goes into git: Gradle reads where it is and its passwords from these Gradle
+// properties or environment variables. Without PW_KEYSTORE_PATH, assembleRelease builds an unsigned APK, which is
+// what contributors and F-Droid build from a clean checkout.
+val releaseSigning = listOf("PW_KEYSTORE_PATH", "PW_KEYSTORE_PASS", "PW_KEY_ALIAS", "PW_KEY_PASS").associateWith {
+    providers.gradleProperty(it).orElse(providers.environmentVariable(it)).orNull?.takeIf(String::isNotBlank)
+}
+
 android {
     namespace = "app.plainwright.scan"
     compileSdk = 36
@@ -14,12 +21,37 @@ android {
         minSdk = 28 // Android 9
         targetSdk = 36 // Android 16
         // Raise versionCode by 1 for every release; versionName follows CHANGELOG.md.
-        versionCode = 6
-        versionName = "0.0.6"
+        versionCode = 7
+        versionName = "0.1.0"
     }
 
     androidResources {
         localeFilters += listOf("en")
+    }
+
+    // Leave out the list of libraries the build would otherwise add to the APK's signing block, encrypted with a key
+    // only Google can read. F-Droid asks apps to turn it off.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    signingConfigs {
+        val keystore = releaseSigning["PW_KEYSTORE_PATH"]
+        if (keystore != null) {
+            val missing = releaseSigning.filterValues { it == null }.keys
+            if (missing.isNotEmpty()) {
+                throw GradleException(
+                    "PW_KEYSTORE_PATH is set, so release builds are signed, but these are missing: ${missing.joinToString()}"
+                )
+            }
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = releaseSigning["PW_KEYSTORE_PASS"]
+                keyAlias = releaseSigning["PW_KEY_ALIAS"]
+                keyPassword = releaseSigning["PW_KEY_PASS"]
+            }
+        }
     }
 
     buildTypes {
@@ -27,6 +59,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Unsigned unless the four PW_ settings above are given.
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
