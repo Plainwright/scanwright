@@ -4,6 +4,8 @@ What it does:
 * Scan with the camera, one page or a batch, or import photos you already took, also from another app's Share
 * Finds the page's edges by itself; drag the four corners to fix them
 * Four filters: Original, Enhanced, Grayscale, and Black and white
+* Reads the text on your pages, on the device, so you can search your scans by what's on them and copy their text
+* PDFs carry the text too, so you can search them and select their text in any PDF viewer
 * Search and sort your scans, in a grid or a list
 * Share one or several scans as PDF or JPG, or save a PDF to a folder you choose
 * A Trash that keeps deleted scans for 30 days

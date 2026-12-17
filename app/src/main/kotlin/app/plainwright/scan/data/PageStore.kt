@@ -5,8 +5,8 @@ import java.io.File
 
 /**
  * Where the pictures live, all inside the app's own storage:
- * saved pages in `files/documents/<id>/`, photos of a scan in progress in `cache/session/`,
- * and PDFs and pictures made for sharing in `cache/share/`.
+ * saved pages and where their words sit in `files/documents/<id>/`, photos of a scan in progress in `cache/session/`,
+ * and PDFs and pictures made for sharing in `cache/share/`. The text recognition model is copied to `files/tessdata/`.
  */
 class PageStore(context: Context) {
     private val documents = File(context.filesDir, "documents")
@@ -21,6 +21,9 @@ class PageStore(context: Context) {
     fun pages(document: ScanDocument): List<File> = (1..document.pageCount).map { page(document.id, it) }
 
     fun thumbnail(id: String) = File(folder(id), "thumb.jpg")
+
+    /** Where each word read on page [number] sits, for the hidden text in PDFs. See [app.plainwright.scan.model.PageWords]. */
+    fun words(id: String, number: Int) = File(folder(id), "$number.words")
 
     fun delete(id: String) {
         folder(id).deleteRecursively()

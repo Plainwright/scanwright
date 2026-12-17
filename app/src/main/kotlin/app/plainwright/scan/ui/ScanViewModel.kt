@@ -303,6 +303,8 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
                     val name = Naming.newScanName(now, dao.allNames())
                     dao.upsert(ScanDocument(id, name, pages.size, createdAt = now, updatedAt = now))
                 }
+                // Read the new pages' text in the background, so the scan can be found by it.
+                sw.textRecognition.catchUp()
                 _saved.value = id
             } catch (e: CancellationException) {
                 store.delete(id)

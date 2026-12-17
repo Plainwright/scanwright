@@ -1,0 +1,1 @@
+Text recognition, on the device: ScanWright reads the text on your pages (English for now), so search finds scans by what's on them. Read and copy a page's text with its Text button, and PDFs now carry selectable, searchable text. No ads, no account, and still no internet access.

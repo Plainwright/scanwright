@@ -95,6 +95,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -129,6 +130,7 @@ fun HomeScreen(
     val sort by vm.sort.collectAsStateWithLifecycle()
     val view by vm.view.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
+    val snippets by vm.snippets.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
     // Only a tap on Search brings up the keyboard; coming back from a scan to the search results doesn't.
     var focusSearch by remember { mutableStateOf(false) }
@@ -326,6 +328,7 @@ fun HomeScreen(
                             onLongClick = { longPress(doc) },
                             selecting = selecting,
                             chosen = doc.id in selected,
+                            snippet = snippets[doc.id],
                             modifier = Modifier.animateItem(),
                         ) { menu(doc) }
                     }
@@ -344,6 +347,7 @@ fun HomeScreen(
                             onLongClick = { longPress(doc) },
                             selecting = selecting,
                             chosen = doc.id in selected,
+                            snippet = snippets[doc.id],
                             modifier = Modifier.animateItem(),
                         ) { menu(doc) }
                     }
@@ -575,6 +579,8 @@ fun DocumentCard(
     onLongClick: (() -> Unit)? = null,
     selecting: Boolean = false,
     chosen: Boolean = false,
+    /** While searching, the words around the search on one of its pages, when its text was found. */
+    snippet: String? = null,
     menu: @Composable RowMenuScope.() -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -600,6 +606,15 @@ fun DocumentCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                     )
+                    if (snippet != null) {
+                        Text(
+                            snippet,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontStyle = FontStyle.Italic,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 if (selecting) {
                     CheckMark(chosen)
@@ -686,6 +701,8 @@ fun DocumentRow(
     onLongClick: (() -> Unit)? = null,
     selecting: Boolean = false,
     chosen: Boolean = false,
+    /** While searching, the words around the search on one of its pages, when its text was found. */
+    snippet: String? = null,
     menu: (@Composable RowMenuScope.() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -714,6 +731,15 @@ fun DocumentRow(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (snippet != null) {
+                    Text(
+                        snippet,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontStyle = FontStyle.Italic,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (footer != null) {
                     Text(footer, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
