@@ -3,6 +3,40 @@
 Everything added, changed or removed in ScanWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.2.0] - 2026-12-18
+
+Text recognition: ScanWright reads the text on your pages, on the phone, so you can find a scan by what's on it,
+copy its text, and share PDFs whose text can be searched and selected.
+
+### Added
+- Text recognition. Every saved page is read in the background, one page at a time, a few seconds a page, while the
+  app is open. Scans made before this version are read the first time it opens; pages left unread when the app
+  closes are read the next time. English only for now; other languages written in the Latin alphabet partly work.
+- Search finds scans by the text on their pages as well as by name, any case and across line breaks. While
+  searching, the words around the match show under the scan's name.
+- A Text button under each page of a saved scan shows the text read on it, to read, select or copy. It says so when
+  the page is still being read or has no text.
+- PDFs, shared or saved, carry each page's text hidden under its picture, in the place it is printed. PDF viewers
+  can search them, and select and copy their text. Pages not read yet are written as pictures only, as before.
+
+### Changed
+- The search box says "Search names and text", and finding nothing says so for the name and the text.
+
+### Development
+- Text recognition is [Tesseract](https://github.com/tesseract-ocr/tesseract) 5 with Leptonica, through
+  [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android) 4.9.0 (Apache License 2.0), which JitPack
+  builds from its source. Gradle may fetch only that library from JitPack. It declares no permissions.
+- The English model, `eng.traineddata` from [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) 4.1.0
+  (Apache License 2.0, 4.1 MB), is bundled in the app and copied to its own storage the first time it is needed.
+  Nothing is ever downloaded.
+- The release APK grows by about SIZE_TBD, mostly Tesseract's code for the four kinds of phone processor.
+- The database moves to version 2, with a table of the text read on each page; scans are kept as they are. Where
+  each word sits is kept in a small file next to its page.
+- 13 new unit tests: searching text, the words around a match, the word files, and where the hidden PDF text goes.
+
+### Permissions
+- Camera only, as in 0.1.0. Still no internet access: the build checks the release APK for it.
+
 ## [0.1.0] - 2026-12-16
 
 The first test release, with the same features as 0.0.6. The APK on the Releases page is signed and has a SHA-256

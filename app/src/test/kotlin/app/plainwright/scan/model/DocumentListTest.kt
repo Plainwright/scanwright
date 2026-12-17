@@ -41,6 +41,16 @@ class DocumentListTest {
     }
 
     @Test
+    fun searchAlsoFindsScansByTheTextOnTheirPages() {
+        // "bill" names one scan; the text of another holds it too.
+        assertEquals(listOf("b", "c"), arrange(all, SortOrder.NAME_A_TO_Z, "bill", textMatches = setOf("c")).map { it.id })
+        // Found by text alone, whatever the name.
+        assertEquals(listOf("r"), arrange(all, SortOrder.NAME_A_TO_Z, "passport", textMatches = setOf("r")).map { it.id })
+        // With no search, text matches don't matter.
+        assertEquals(3, arrange(all, SortOrder.NAME_A_TO_Z, "", textMatches = setOf("r")).size)
+    }
+
+    @Test
     fun equalDatesKeepASteadyOrder() {
         val a = doc("a", "Same", created = 5, updated = 5)
         val b = doc("b", "Same", created = 5, updated = 5)

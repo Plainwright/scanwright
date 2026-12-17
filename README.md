@@ -4,7 +4,7 @@
 
 A free, open-source document scanner for Android, part of [Plainwright](https://plainwright.app): everyday apps with no ads, no paywalls and no account.
 
-> **Status: in development, version 0.1.0, the first test release.** The signed APK is on the [Releases](https://github.com/Plainwright/scanwright/releases) page. Scanning with the camera (one page or a batch), importing photos or taking them in from another app's Share, finding the page's edges by itself, cropping, four filters, search and sort, the Trash, sharing one or several scans as PDF or JPG, and a home-screen widget work. The features below are the plan for Plainwright 1.0 and may change before release.
+> **Status: in development, version 0.2.0.** Test releases are on the [Releases](https://github.com/Plainwright/scanwright/releases) page. Scanning with the camera (one page or a batch), importing photos or taking them in from another app's Share, finding the page's edges by itself, cropping, four filters, text recognition (English) with search by the text on your pages, search and sort, the Trash, sharing one or several scans as PDF (with selectable text) or JPG, and a home-screen widget work. The features below are the plan for Plainwright 1.0 and may change before release.
 > To hear when it's out, join the list at [plainwright.app](https://plainwright.app/#join).
 
 ScanWright turns paper into clean PDFs with your camera. It finds the page edges, straightens the page and makes the text easy to read. It also reads the text on the page, so you can search your scans later.
@@ -17,7 +17,7 @@ It's an alternative to apps like CamScanner, Adobe Scan.
 - Documents with as many pages as you need
 - Four filters: Original, Enhanced, Grayscale, Black and white
 - Import photos you already took
-- Text recognition, so every scan is searchable
+- Text recognition, so every scan is searchable, done on the phone
 - Folders to keep scans tidy
 - Export as PDF or JPG, or share straight away
 - QR code mode for reading codes
@@ -25,6 +25,14 @@ It's an alternative to apps like CamScanner, Adobe Scan.
 ## Permissions (planned for 1.0)
 
 Camera, asked the first time you scan. Nothing else.
+
+## Text recognition
+
+ScanWright reads the text on your pages with [Tesseract](https://github.com/tesseract-ocr/tesseract), through
+[Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android), entirely on the phone. The English model
+(`eng.traineddata` from [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) 4.1.0) is bundled in
+`app/src/main/assets/tessdata/`; nothing is downloaded, and the app still has no internet access. Tesseract,
+Leptonica and the model are under the Apache License 2.0. They make the APK about 15 MB larger.
 
 ## Requirements
 

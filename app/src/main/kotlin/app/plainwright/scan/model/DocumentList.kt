@@ -7,10 +7,18 @@ enum class SortOrder { EDITED_NEWEST, EDITED_OLDEST, CREATED_NEWEST, CREATED_OLD
 
 enum class ViewMode { LIST, GRID }
 
-/** The scans to show: those whose name contains [query] (any case), in [sort] order. */
-fun arrange(documents: List<ScanDocument>, sort: SortOrder, query: String = ""): List<ScanDocument> {
+/**
+ * The scans to show, in [sort] order: while searching, those whose name contains [query] (any case), and those whose
+ * page text holds it, given as [textMatches] (their ids).
+ */
+fun arrange(
+    documents: List<ScanDocument>,
+    sort: SortOrder,
+    query: String = "",
+    textMatches: Set<String> = emptySet(),
+): List<ScanDocument> {
     val q = query.trim()
-    val found = if (q.isEmpty()) documents else documents.filter { it.name.contains(q, ignoreCase = true) }
+    val found = if (q.isEmpty()) documents else documents.filter { it.name.contains(q, ignoreCase = true) || it.id in textMatches }
     val byName = compareBy<ScanDocument, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
     val comparator = when (sort) {
         SortOrder.EDITED_NEWEST -> compareByDescending<ScanDocument> { it.updatedAt }

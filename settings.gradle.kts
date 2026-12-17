@@ -23,6 +23,12 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        // Tesseract4Android, the text recognition engine, is built from its source by JitPack. Only that one library
+        // may come from there; everything else still comes from Google's and Maven Central's repositories.
+        exclusiveContent {
+            forRepository { maven("https://jitpack.io") { name = "JitPack" } }
+            filter { includeGroup("cz.adaptech.tesseract4android") }
+        }
     }
 }
 
