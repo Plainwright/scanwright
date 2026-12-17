@@ -29,10 +29,13 @@ copy its text, and share PDFs whose text can be searched and selected.
 - The English model, `eng.traineddata` from [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) 4.1.0
   (Apache License 2.0, 4.1 MB), is bundled in the app and copied to its own storage the first time it is needed.
   Nothing is ever downloaded.
-- The release APK grows by about SIZE_TBD, mostly Tesseract's code for the four kinds of phone processor.
+- The release APK grows from 4.1 MB to 15.4 MB, mostly Tesseract's native code for three kinds of processor (64-bit
+  and 32-bit ARM, and x86_64). It is kept compressed in the APK and unpacked when installed: on a 64-bit phone about
+  7.5 MB, plus the 4.1 MB model copied to the app's storage. 32-bit x86, which hardly any device running Android 9 or
+  newer uses, is no longer built.
 - The database moves to version 2, with a table of the text read on each page; scans are kept as they are. Where
   each word sits is kept in a small file next to its page.
-- 13 new unit tests: searching text, the words around a match, the word files, and where the hidden PDF text goes.
+- 10 new unit tests: searching text, the words around a match, the word files, and where the hidden PDF text goes.
 
 ### Permissions
 - Camera only, as in 0.1.0. Still no internet access: the build checks the release APK for it.

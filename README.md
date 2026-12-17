@@ -32,7 +32,9 @@ ScanWright reads the text on your pages with [Tesseract](https://github.com/tess
 [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android), entirely on the phone. The English model
 (`eng.traineddata` from [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) 4.1.0) is bundled in
 `app/src/main/assets/tessdata/`; nothing is downloaded, and the app still has no internet access. Tesseract,
-Leptonica and the model are under the Apache License 2.0. They make the APK about 15 MB larger.
+Leptonica and the model are under the Apache License 2.0. The model's SHA-256 is
+`7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2`. Together they take the release APK from about
+4 MB to about 15 MB.
 
 ## Requirements
 
