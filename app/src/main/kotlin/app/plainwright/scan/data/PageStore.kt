@@ -1,6 +1,7 @@
 package app.plainwright.scan.data
 
 import android.content.Context
+import app.plainwright.scan.model.pageNumbers
 import java.io.File
 
 /**
@@ -18,10 +19,22 @@ class PageStore(context: Context) {
 
     fun folder(id: String) = File(documents, id)
 
-    /** Page [number], counted from 1. */
+    /** The page file with this [number]; see [app.plainwright.scan.model.PageOrder]. */
     fun page(id: String, number: Int) = File(folder(id), "$number.jpg")
 
-    fun pages(document: ScanDocument): List<File> = (1..document.pageCount).map { page(document.id, it) }
+    /** The scan's page files, in the order the pages show. */
+    fun pages(document: ScanDocument): List<File> = document.pageNumbers.map { page(document.id, it) }
+
+    /** A number for a new page: above every page listed and every file still there, so nothing is written over. */
+    fun nextNumber(document: ScanDocument): Int {
+        val files = folder(document.id).list().orEmpty().mapNotNull { it.substringBefore('.').toIntOrNull() }
+        return (files + document.pageNumbers + 0).max() + 1
+    }
+
+    fun deletePage(id: String, number: Int) {
+        page(id, number).delete()
+        words(id, number).delete()
+    }
 
     fun thumbnail(id: String) = File(folder(id), "thumb.jpg")
 

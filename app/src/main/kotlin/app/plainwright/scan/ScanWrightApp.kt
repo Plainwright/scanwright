@@ -12,7 +12,7 @@ class ScanWrightApp : Application() {
     val database: ScanDatabase by lazy { ScanDatabase.create(this) }
     val store: PageStore by lazy { PageStore(this) }
     val settings: Settings by lazy { Settings(this) }
-    val textRecognition: TextRecognition by lazy { TextRecognition(this, database.texts(), store) }
+    val textRecognition: TextRecognition by lazy { TextRecognition(this, database.documents(), database.texts(), store) }
     val backups: Backups by lazy { Backups(this, database, store, onRestored = { textRecognition.catchUp() }) }
 
     override fun onCreate() {

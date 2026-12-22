@@ -1,5 +1,6 @@
 package app.plainwright.scan.data
 
+import app.plainwright.scan.model.Addition
 import app.plainwright.scan.model.Backup
 import app.plainwright.scan.model.BackupScan
 import app.plainwright.scan.model.ReadResult
@@ -26,8 +27,18 @@ object BackupArchive {
 
     private val pageName = Regex("([1-9][0-9]{0,5})\\.(jpg|words)")
 
-    /** Writes [list] (made by [Backup.write]) and the pages of [scans], found by [folder]. Fails if a page is missing. */
-    fun write(output: OutputStream, list: String, scans: List<BackupScan>, folder: (String) -> File, onScan: (done: Int) -> Unit = {}) {
+    /**
+     * Writes [list] (made by [Backup.write]) and the pages of [scans], found by [folder]. Fails if a page is missing.
+     * [numbers] gives a scan's page files in the order they show; in the backup they are 1, 2, 3 in that order.
+     */
+    fun write(
+        output: OutputStream,
+        list: String,
+        scans: List<BackupScan>,
+        folder: (String) -> File,
+        numbers: (BackupScan) -> List<Int> = { (1..it.pageCount).toList() },
+        onScan: (done: Int) -> Unit = {},
+    ) {
         ZipOutputStream(output.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(Backup.LIST_NAME))
             zip.write(list.toByteArray(Charsets.UTF_8))
@@ -36,18 +47,18 @@ object BackupArchive {
             zip.setLevel(Deflater.NO_COMPRESSION)
             scans.forEachIndexed { i, scan ->
                 val from = folder(scan.id)
-                for (page in 1..scan.pageCount) {
-                    zip.put(scan.id, File(from, "$page.jpg"))
-                    File(from, "$page.words").takeIf { it.isFile }?.let { zip.put(scan.id, it) }
+                numbers(scan).forEachIndexed { at, number ->
+                    zip.put(scan.id, "${at + 1}.jpg", File(from, "$number.jpg"))
+                    File(from, "$number.words").takeIf { it.isFile }?.let { zip.put(scan.id, "${at + 1}.words", it) }
                 }
                 onScan(i + 1)
             }
         }
     }
 
-    private fun ZipOutputStream.put(id: String, file: File) {
+    private fun ZipOutputStream.put(id: String, name: String, file: File) {
         file.inputStream().use { input ->
-            putNextEntry(ZipEntry("$FOLDER$id/${file.name}"))
+            putNextEntry(ZipEntry("$FOLDER$id/$name"))
             input.copyTo(this)
             closeEntry()
         }
@@ -92,22 +103,24 @@ object BackupArchive {
      */
     suspend fun extract(
         input: InputStream,
-        wanted: List<BackupScan>,
+        wanted: List<Addition>,
         staging: File,
         isPicture: (File) -> Boolean,
-        install: suspend (BackupScan, File) -> Boolean,
+        install: suspend (Addition, File) -> Boolean,
     ): Int {
-        val waiting = wanted.associateByTo(HashMap()) { it.id }
-        var current: BackupScan? = null
+        // Under the id each has in the backup; it may get another on the phone.
+        val waiting = wanted.associateByTo(HashMap()) { it.scan.id }
+        var current: Addition? = null
         var installed = 0
         staging.deleteRecursively()
 
         suspend fun finish() {
-            val scan = current ?: return
+            val addition = current ?: return
+            val scan = addition.scan
             current = null
             val folder = File(staging, scan.id)
             val whole = (1..scan.pageCount).all { File(folder, "$it.jpg").let { page -> page.isFile && isPicture(page) } }
-            if (whole && install(scan, folder)) installed++
+            if (whole && install(addition, folder)) installed++
             folder.deleteRecursively()
         }
 
@@ -118,11 +131,11 @@ object BackupArchive {
                     val parts = entry.name.removePrefix(FOLDER).split('/')
                     if (!entry.name.startsWith(FOLDER) || parts.size != 2) continue
                     val (id, name) = parts
-                    if (id != current?.id) {
+                    if (id != current?.scan?.id) {
                         finish()
                         current = waiting.remove(id) ?: continue
                     }
-                    val scan = current ?: continue
+                    val scan = current?.scan ?: continue
                     val page = pageName.matchEntire(name)?.groupValues?.get(1)?.toInt() ?: continue
                     if (page > scan.pageCount) continue
                     val folder = File(staging, id)

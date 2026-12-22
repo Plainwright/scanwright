@@ -5,32 +5,41 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import app.plainwright.scan.ScanWrightApp
+import app.plainwright.scan.data.Folder
 import app.plainwright.scan.data.PageText
 import app.plainwright.scan.data.ScanDocument
 import app.plainwright.scan.data.TextMatch
+import app.plainwright.scan.image.Images
 import app.plainwright.scan.image.PdfWriter
+import app.plainwright.scan.model.Folders
 import app.plainwright.scan.model.Naming
+import app.plainwright.scan.model.PageOrder
 import app.plainwright.scan.model.PageWords
 import app.plainwright.scan.model.SearchText
 import app.plainwright.scan.model.SortOrder
 import app.plainwright.scan.model.Trash
 import app.plainwright.scan.model.ViewMode
 import app.plainwright.scan.model.arrange
+import app.plainwright.scan.model.pageNumbers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 
 /** How many scans one query deletes at most (SQLite on Android 9 to 11 takes up to 999 values). */
 private const val DELETE_BATCH = 500
@@ -53,6 +62,15 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
+    private val _folder = MutableStateFlow<String?>(null)
+
+    /** The folder that is open, or null for all scans. ScanWright always starts with all of them. */
+    val folder: StateFlow<String?> = _folder.asStateFlow()
+
+    /** Every folder, by name. */
+    val folders: StateFlow<List<Folder>> =
+        dao.observeFolders().map { Folders.ordered(it) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     /** Every scan not in the Trash, for counting. Null until loaded, so the empty state doesn't flash. */
     val documents: StateFlow<List<ScanDocument>?> =
         dao.observeDocuments().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -65,8 +83,8 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The scans to show: searched by name and by the text on their pages, and sorted. */
     val shown: StateFlow<List<ScanDocument>?> =
-        combine(dao.observeDocuments(), _sort, _query, textMatches) { all, sort, query, matches ->
-            arrange(all, sort, query, matches.mapTo(HashSet()) { it.documentId })
+        combine(dao.observeDocuments(), _sort, _query, textMatches, _folder) { all, sort, query, matches, folder ->
+            arrange(all, sort, query, matches.mapTo(HashSet()) { it.documentId }, folder)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** For each scan found by its text, a short piece of that text around the search, to show under its name. */
@@ -118,6 +136,63 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
         val clean = name.trim()
         if (clean.isEmpty()) return
         viewModelScope.launch { dao.rename(id, clean, System.currentTimeMillis()) }
+    }
+
+    fun openFolder(id: String?) {
+        _folder.value = id
+    }
+
+    /** Makes a folder and returns its id straight away, so scans can be put in it. */
+    fun createFolder(name: String): String {
+        val id = UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
+        viewModelScope.launch { dao.upsertFolders(listOf(Folder(id, name.trim(), createdAt = now, updatedAt = now))) }
+        return id
+    }
+
+    fun renameFolder(id: String, name: String) =
+        viewModelScope.launch { dao.renameFolder(id, name.trim(), System.currentTimeMillis()) }
+
+    /** Deletes a folder. Its scans are kept, in no folder. */
+    fun deleteFolder(id: String) {
+        if (_folder.value == id) _folder.value = null
+        viewModelScope.launch {
+            sw.database.withTransaction {
+                dao.emptyFolder(id)
+                dao.deleteFolder(id)
+            }
+        }
+    }
+
+    fun setFolder(ids: Collection<String>, folderId: String?) =
+        viewModelScope.launch { sw.database.withTransaction { ids.forEach { dao.setFolder(it, folderId) } } }
+
+    suspend fun get(id: String): ScanDocument? = dao.get(id)
+
+    /**
+     * Saves how the pages were arranged: [after] is the order now, and pages of [before] left out of it are deleted. The
+     * order is stored first, in one go; only then do files go, so stopping halfway can't leave a scan missing a page.
+     */
+    suspend fun savePages(id: String, before: List<Int>, after: List<Int>): Boolean = withContext(Dispatchers.IO + NonCancellable) {
+        runCatching {
+            var old = emptyList<Int>()
+            var new = emptyList<Int>()
+            sw.database.withTransaction {
+                old = dao.get(id)?.pageNumbers ?: error("The scan is gone")
+                new = PageOrder.merged(old, before, after)
+                check(new.isNotEmpty())
+                dao.setPages(id, new.size, PageOrder.encode(new), System.currentTimeMillis())
+                (old - new.toSet()).forEach { texts.delete(id, it) }
+            }
+            (old - new.toSet()).forEach { store.deletePage(id, it) }
+            if (old.first() != new.first()) {
+                runCatching {
+                    val first = Images.decodeFile(store.page(id, new.first()), Images.THUMB_SIDE) ?: error("No first page")
+                    Images.saveJpeg(first, store.thumbnail(id), quality = 80)
+                    first.recycle()
+                }
+            }
+        }.isSuccess
     }
 
     fun moveToTrash(id: String) = moveToTrash(listOf(id))
@@ -188,7 +263,7 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Each page's picture, with the words read on it (if any yet) for the PDF's hidden text. */
     private fun pdfPages(document: ScanDocument): List<PdfWriter.Page> =
-        (1..document.pageCount).map { n ->
+        document.pageNumbers.map { n ->
             val words = store.words(document.id, n).takeIf { it.isFile }?.let { runCatching { PageWords.decode(it.readText()) }.getOrNull() }
             PdfWriter.Page(store.page(document.id, n), words)
         }

@@ -8,12 +8,14 @@ import androidx.room.withTransaction
 import app.plainwright.scan.BuildConfig
 import app.plainwright.scan.R
 import app.plainwright.scan.image.Images
+import app.plainwright.scan.model.Addition
 import app.plainwright.scan.model.Backup
 import app.plainwright.scan.model.BackupContents
 import app.plainwright.scan.model.BackupScan
 import app.plainwright.scan.model.BackupText
 import app.plainwright.scan.model.ReadResult
 import app.plainwright.scan.model.SearchText
+import app.plainwright.scan.model.pageNumbers
 import app.plainwright.scan.model.planRestore
 import app.plainwright.scan.model.toDocument
 import kotlinx.coroutines.CoroutineScope
@@ -66,12 +68,14 @@ class Backups(
         try {
             val all = database.documents().all()
             // A scan whose pictures have gone missing can't be backed up, but mustn't stop the others.
-            val scans = all.filter { doc -> store.pages(doc).all { it.isFile } }.map { it.toBackup() }
+            val whole = all.filter { doc -> store.pages(doc).all { it.isFile } }
+            val scans = whole.map { it.toBackup() }
+            val numbers = whole.associate { it.id to it.pageNumbers }
             _work.value = BackupWork(saving = true, total = scans.size)
-            val list = Backup.write(scans, BuildConfig.VERSION_NAME, System.currentTimeMillis())
+            val list = Backup.write(scans, BuildConfig.VERSION_NAME, System.currentTimeMillis(), database.documents().folders())
             openForWriting(uri).use { output ->
-                BackupArchive.write(output, list, scans, store::folder) {
-                    _work.value = BackupWork(saving = true, done = it, total = scans.size)
+                BackupArchive.write(output, list, scans, store::folder, { numbers.getValue(it.id) }) { done ->
+                    _work.value = BackupWork(saving = true, done = done, total = scans.size)
                 }
             }
             val missing = all.size - scans.size
@@ -91,7 +95,12 @@ class Backups(
         createdAt = createdAt,
         updatedAt = updatedAt,
         deletedAt = deletedAt,
-        texts = database.texts().forDocument(id).map { BackupText(it.page, it.text) },
+        folderId = folderId,
+        pagesUpdatedAt = pagesUpdatedAt,
+        // Numbered as the pages are in the backup: in the order they show.
+        texts = pageNumbers.let { order ->
+            database.texts().forDocument(id).filter { it.page in order }.map { BackupText(order.indexOf(it.page) + 1, it.text) }
+        },
     )
 
     /** Reads the list in a backup the person picked. Nothing changes until [restore]. */
@@ -130,7 +139,8 @@ class Backups(
             var wanted = 0
             var same = 0
             try {
-                val plan = planRestore(database.documents().all(), pending.contents)
+                val plan = planRestore(database.documents().all(), pending.contents, database.documents().folders())
+                if (plan.folders.isNotEmpty()) database.documents().upsertFolders(plan.folders)
                 wanted = plan.add.size
                 same = plan.unchanged
                 plan.rename.forEach {
@@ -162,9 +172,11 @@ class Backups(
     }
 
     /** Moves one unpacked scan into place, then lists it. The order matters: a scan is never listed without its pages. */
-    private suspend fun install(scan: BackupScan, unpacked: File): Boolean = try {
+    private suspend fun install(addition: Addition, unpacked: File): Boolean = try {
+        val scan = addition.scan
+        val id = addition.id
         thumbnail(File(unpacked, "1.jpg"), File(unpacked, "thumb.jpg"))
-        val folder = store.folder(scan.id)
+        val folder = store.folder(id)
         // Only a leftover: the phone's list doesn't have this scan.
         folder.deleteRecursively()
         folder.parentFile?.mkdirs()
@@ -174,15 +186,15 @@ class Backups(
             try {
                 // A page with text but no word positions is read again, or its PDFs would never carry the text.
                 val texts = scan.texts.filter {
-                    it.page in 1..scan.pageCount && (it.text.isBlank() || store.words(scan.id, it.page).isFile)
+                    it.page in 1..scan.pageCount && (it.text.isBlank() || store.words(id, it.page).isFile)
                 }
                 database.withTransaction {
-                    database.documents().upsert(scan.toDocument(System.currentTimeMillis()))
-                    texts.forEach { database.texts().upsert(PageText(scan.id, it.page, it.text, SearchText.fold(it.text))) }
+                    database.documents().upsert(addition.toDocument(System.currentTimeMillis()))
+                    texts.forEach { database.texts().upsert(PageText(id, it.page, it.text, SearchText.fold(it.text))) }
                 }
                 true
             } catch (e: Exception) {
-                store.delete(scan.id)
+                store.delete(id)
                 false
             }
         }

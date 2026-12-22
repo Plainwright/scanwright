@@ -9,16 +9,18 @@ enum class ViewMode { LIST, GRID }
 
 /**
  * The scans to show, in [sort] order: while searching, those whose name contains [query] (any case), and those whose
- * page text holds it, given as [textMatches] (their ids).
+ * page text holds it, given as [textMatches] (their ids), in every folder, as you may not know which; otherwise those in
+ * [folder], when one is open.
  */
 fun arrange(
     documents: List<ScanDocument>,
     sort: SortOrder,
     query: String = "",
     textMatches: Set<String> = emptySet(),
+    folder: String? = null,
 ): List<ScanDocument> {
     val q = query.trim()
-    val found = if (q.isEmpty()) documents else documents.filter { it.name.contains(q, ignoreCase = true) || it.id in textMatches }
+    val found = if (q.isEmpty()) documents.filter { folder == null || it.folderId == folder } else documents.filter { it.name.contains(q, ignoreCase = true) || it.id in textMatches }
     val byName = compareBy<ScanDocument, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
     val comparator = when (sort) {
         SortOrder.EDITED_NEWEST -> compareByDescending<ScanDocument> { it.updatedAt }

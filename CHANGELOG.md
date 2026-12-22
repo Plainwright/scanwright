@@ -3,6 +3,35 @@
 Everything added, changed or removed in ScanWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.3.0] - 2026-12-22
+
+Folders, and changing the pages of a scan you already saved.
+
+### Added
+- **Folders.** New folder in the ⋮ menu makes one. A row above your scans then shows All and each folder by name; tap one
+  to see only its scans. A scan started in an open folder goes in it. Move to folder is in each scan's menu, and in the bar
+  at the top when you select several. Deleting a folder never deletes a scan. Search looks in every folder.
+- **Add pages** to a saved scan, with the camera or from photos, from the button at the top of the scan. They go at the end.
+- **Arrange pages**, next to it: touch and hold a page, then drag it, to move it, or tap × to take it out. Undo steps back
+  through every change, and nothing changes until you tap Save. TalkBack offers Move earlier and Move later.
+- Backups hold folders, and pages in the order you put them. Backups from 0.2.1 still open, and 0.2.1 can read these.
+
+### Fixed
+- Closing ScanWright in the very moment a new scan finished saving could leave that scan without its pages.
+
+### Safety
+- Pages are never renamed or written over: a scan keeps a list of its pages in order, and changing them changes only the
+  list, in one step. If the phone stops in the middle, the scan is as it was before or as it should be after.
+- If a scan's pages have changed since a backup was made, restoring adds the backup's version next to it, named
+  "… (backup)", instead of choosing one for you. Restoring the same backup again doesn't add it twice.
+
+### Development
+- The database moves to version 3: a table of folders, and a scan's folder and page order. Scans are kept as they are.
+- 8 new unit tests.
+
+### Permissions
+- Camera only, as in 0.2.1. Still no internet access.
+
 ## [0.2.1] - 2026-12-22
 
 Backups: every scan in one file you keep yourself, so a lost or broken phone doesn't take your scans with it.

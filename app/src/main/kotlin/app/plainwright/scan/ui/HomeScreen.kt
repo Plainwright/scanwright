@@ -59,10 +59,13 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -137,6 +140,8 @@ fun HomeScreen(
     val view by vm.view.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val snippets by vm.snippets.collectAsStateWithLifecycle()
+    val folders by vm.folders.collectAsStateWithLifecycle()
+    val folder by vm.folder.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
     // Only a tap on Search brings up the keyboard; coming back from a scan to the search results doesn't.
     var focusSearch by remember { mutableStateOf(false) }
@@ -149,6 +154,11 @@ fun HomeScreen(
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var sharingSelected by rememberSaveable { mutableStateOf(false) }
+    // Folders: the scans being put in one, naming a new one (for them, or just to have it), renaming and deleting.
+    var movingToFolder by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var namingFolder by rememberSaveable { mutableStateOf(false) }
+    var renamingFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingFolder by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -211,6 +221,8 @@ fun HomeScreen(
         }
     }
 
+    // Back first leaves an open folder for all scans. Registered first, so searching and choosing go before it.
+    BackHandler(enabled = folder != null) { vm.openFolder(null) }
     BackHandler(enabled = searching) {
         searching = false
         vm.setQuery("")
@@ -229,6 +241,7 @@ fun HomeScreen(
                     onClose = { stopSelecting() },
                     onSelectAll = { selected = if (allChosen) emptyList() else list.map { it.id } },
                     onShare = { sharingSelected = true },
+                    onFolder = { movingToFolder = selected },
                     onTrash = {
                         val ids = selected
                         vm.moveToTrash(ids)
@@ -264,6 +277,14 @@ fun HomeScreen(
                                 Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options))
                             }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.new_folder)) },
+                                    leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null) },
+                                    onClick = {
+                                        menuOpen = false
+                                        namingFolder = true
+                                    },
+                                )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.trash)) },
                                     leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
@@ -323,14 +344,22 @@ fun HomeScreen(
         val list = shown
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (total == null || list == null) return@Column
-            if (total.isEmpty()) {
+            if (total.isEmpty() && folders.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(stringResource(R.string.empty_title), stringResource(R.string.empty_body))
                 }
                 return@Column
             }
+            // Searching looks in every folder, so the folders step aside.
+            if (folders.isNotEmpty() && !searching) {
+                FolderRow(folders, selected = folder, onSelect = vm::openFolder, onNew = { namingFolder = true })
+            }
+            val open = folders.firstOrNull { it.id == folder }.takeIf { !searching }
             ListHeader(
-                label = if (query.isBlank()) {
+                folderMenu = if (open == null) null else ({ renamingFolder = open.id } to { deletingFolder = open.id }),
+                label = if (open != null) {
+                    stringResource(R.string.folder_count, open.name, list.size)
+                } else if (query.isBlank()) {
                     stringResource(R.string.all_count, total.size)
                 } else {
                     stringResource(R.string.found_count, list.size)
@@ -342,13 +371,18 @@ fun HomeScreen(
             )
             if (list.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyState(stringResource(R.string.no_results, query.trim()), null)
+                    when {
+                        query.isNotBlank() -> EmptyState(stringResource(R.string.no_results, query.trim()), null)
+                        folder != null -> EmptyState(stringResource(R.string.empty_folder_title), stringResource(R.string.empty_folder_body))
+                        else -> EmptyState(stringResource(R.string.empty_title), stringResource(R.string.empty_body))
+                    }
                 }
                 return@Column
             }
             val menu: @Composable RowMenuScope.(ScanDocument) -> Unit = { doc ->
                 RowAction(Icons.Outlined.Share, stringResource(R.string.share)) { sharing = doc.id }
                 RowAction(Icons.Outlined.DriveFileRenameOutline, stringResource(R.string.rename)) { renaming = doc.id }
+                RowAction(Icons.Outlined.Folder, stringResource(R.string.move_to_folder)) { movingToFolder = listOf(doc.id) }
                 RowAction(Icons.Outlined.Delete, stringResource(R.string.move_to_trash)) {
                     vm.moveToTrash(doc.id)
                     announceTrash(listOf(doc.id))
@@ -401,6 +435,61 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (movingToFolder.isNotEmpty()) {
+        val inFolders = all?.filter { it.id in movingToFolder }?.map { it.folderId }?.distinct()
+        FolderSheet(
+            folders = folders,
+            // Scans from different folders: none is marked as theirs. No folder has this id.
+            current = if (inFolders?.size == 1) inFolders.single() else "/",
+            onPick = { id ->
+                vm.setFolder(movingToFolder, id)
+                movingToFolder = emptyList()
+                stopSelecting()
+            },
+            onNew = { namingFolder = true },
+            onDismiss = { movingToFolder = emptyList() },
+        )
+    }
+    if (namingFolder) {
+        FolderNameDialog(
+            folders = folders,
+            current = null,
+            onSave = { name ->
+                val id = vm.createFolder(name)
+                if (movingToFolder.isNotEmpty()) {
+                    vm.setFolder(movingToFolder, id)
+                    movingToFolder = emptyList()
+                    stopSelecting()
+                } else {
+                    vm.openFolder(id)
+                }
+                namingFolder = false
+            },
+            onDismiss = { namingFolder = false },
+        )
+    }
+    folders.firstOrNull { it.id == renamingFolder }?.let { target ->
+        FolderNameDialog(
+            folders = folders,
+            current = target,
+            onSave = {
+                vm.renameFolder(target.id, it)
+                renamingFolder = null
+            },
+            onDismiss = { renamingFolder = null },
+        )
+    }
+    folders.firstOrNull { it.id == deletingFolder }?.let { target ->
+        DeleteFolderDialog(
+            folder = target,
+            onDelete = {
+                vm.deleteFolder(target.id)
+                deletingFolder = null
+            },
+            onDismiss = { deletingFolder = null },
+        )
     }
 
     if (showSort) {
@@ -473,6 +562,7 @@ private fun SelectionBar(
     onClose: () -> Unit,
     onSelectAll: () -> Unit,
     onShare: () -> Unit,
+    onFolder: () -> Unit,
     onTrash: () -> Unit,
 ) {
     TopAppBar(
@@ -500,6 +590,9 @@ private fun SelectionBar(
             IconButton(onClick = onShare, enabled = count > 0) {
                 Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.share))
             }
+            IconButton(onClick = onFolder, enabled = count > 0) {
+                Icon(Icons.Outlined.Folder, contentDescription = stringResource(R.string.move_to_folder))
+            }
             IconButton(onClick = onTrash, enabled = count > 0) {
                 Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.move_to_trash))
             }
@@ -507,16 +600,52 @@ private fun SelectionBar(
     )
 }
 
-/** "All (3)", or "Found (1)" while searching, on the left; choose several, sort, and list-or-grid on the right. */
+/**
+ * "All (3)", the open folder's "Bills (2)", or "Found (1)" while searching, on the left; choose several, sort, and
+ * list-or-grid on the right. [folderMenu] renames and deletes the open folder.
+ */
 @Composable
-private fun ListHeader(label: String, view: ViewMode, onSelect: () -> Unit, onSort: () -> Unit, onToggleView: () -> Unit) {
+private fun ListHeader(
+    label: String,
+    view: ViewMode,
+    onSelect: () -> Unit,
+    onSort: () -> Unit,
+    onToggleView: () -> Unit,
+    folderMenu: Pair<() -> Unit, () -> Unit>? = null,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             label,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
+        if (folderMenu != null) {
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreHoriz, contentDescription = stringResource(R.string.folder_options))
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.rename_folder)) },
+                        onClick = {
+                            menuOpen = false
+                            folderMenu.first()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.delete_folder)) },
+                        onClick = {
+                            menuOpen = false
+                            folderMenu.second()
+                        },
+                    )
+                }
+            }
+        }
         IconButton(onClick = onSelect) {
             Icon(Icons.Outlined.Checklist, contentDescription = stringResource(R.string.select_scans))
         }

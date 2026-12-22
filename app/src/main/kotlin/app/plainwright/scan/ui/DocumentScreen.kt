@@ -25,6 +25,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddAPhoto
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.Delete
@@ -70,6 +76,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plainwright.scan.R
 import app.plainwright.scan.image.Images
 import app.plainwright.scan.model.Naming
+import app.plainwright.scan.model.pageNumbers
 import kotlinx.coroutines.launch
 
 /**
@@ -85,6 +92,9 @@ fun DocumentScreen(
     onTrashed: (String) -> Unit,
     /** The phone's Back. The same as [onBack], except for a scan just made from another app's photos. */
     onSystemBack: () -> Unit = onBack,
+    /** More pages for this scan, with the camera (true) or from photos already taken. */
+    onAddPages: (camera: Boolean) -> Unit = {},
+    onArrange: () -> Unit = {},
 ) {
     BackHandler(onBack = onSystemBack)
     val flow = remember(id) { vm.observe(id) }
@@ -93,7 +103,8 @@ fun DocumentScreen(
     var renaming by rememberSaveable { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var choosingShare by rememberSaveable { mutableStateOf(false) }
-    /** The page whose text is open, counted from 1, or 0 for none. */
+    var adding by remember { mutableStateOf(false) }
+    /** The page whose text is open, as it is shown, counted from 1, or 0 for none. */
     var textPage by rememberSaveable { mutableIntStateOf(0) }
     val textFlow = remember(id) { vm.observeText(id) }
     val pageTexts by textFlow.collectAsStateWithLifecycle(emptyList())
@@ -142,6 +153,37 @@ fun DocumentScreen(
                         }
                     }
                 },
+                actions = {
+                    val d = doc
+                    Box {
+                        IconButton(onClick = { adding = true }, enabled = d != null) {
+                            Icon(Icons.Outlined.AddAPhoto, contentDescription = stringResource(R.string.add_pages))
+                        }
+                        DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.add_with_camera)) },
+                                leadingIcon = { Icon(Icons.Outlined.CameraAlt, contentDescription = null) },
+                                onClick = {
+                                    adding = false
+                                    onAddPages(true)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.add_photos)) },
+                                leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, contentDescription = null) },
+                                onClick = {
+                                    adding = false
+                                    onAddPages(false)
+                                },
+                            )
+                        }
+                    }
+                    if (d != null && d.pageCount > 1) {
+                        IconButton(onClick = onArrange) {
+                            Icon(Icons.Outlined.GridView, contentDescription = stringResource(R.string.arrange_pages))
+                        }
+                    }
+                },
             )
         },
         bottomBar = {
@@ -177,7 +219,7 @@ fun DocumentScreen(
         val d = doc
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (d != null) {
-                val pages = remember(d.id, d.pageCount) { vm.store.pages(d) }
+                val pages = remember(d.id, d.pageCount, d.pageOrder) { vm.store.pages(d) }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
@@ -243,7 +285,7 @@ fun DocumentScreen(
         PageTextDialog(
             page = textPage,
             pageCount = d.pageCount,
-            text = pageTexts.firstOrNull { it.page == textPage }?.text,
+            text = d.pageNumbers.getOrNull(textPage - 1)?.let { number -> pageTexts.firstOrNull { it.page == number } }?.text,
             unavailable = textUnavailable,
             onCopy = { text ->
                 val clipboard = context.getSystemService(ClipboardManager::class.java)
