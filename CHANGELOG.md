@@ -3,7 +3,7 @@
 Everything added, changed or removed in ScanWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
-## [0.2.0] - 2026-12-18
+## [0.2.0] - 2026-12-22
 
 Text recognition: ScanWright reads the text on your pages, on the phone, so you can find a scan by what's on it,
 copy its text, and share PDFs whose text can be searched and selected.
