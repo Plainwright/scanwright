@@ -6,18 +6,25 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.plainwright.scan.ScanWrightApp
+import app.plainwright.scan.data.PageText
 import app.plainwright.scan.data.ScanDocument
+import app.plainwright.scan.data.TextMatch
 import app.plainwright.scan.image.PdfWriter
 import app.plainwright.scan.model.Naming
+import app.plainwright.scan.model.PageWords
+import app.plainwright.scan.model.SearchText
 import app.plainwright.scan.model.SortOrder
 import app.plainwright.scan.model.Trash
 import app.plainwright.scan.model.ViewMode
 import app.plainwright.scan.model.arrange
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -28,10 +35,12 @@ import java.io.File
 /** How many scans one query deletes at most (SQLite on Android 9 to 11 takes up to 999 values). */
 private const val DELETE_BATCH = 500
 
-/** The scans list, one scan's pages, the Trash, and turning a scan into a PDF. */
+/** The scans list, one scan's pages and their text, the Trash, and turning a scan into a PDF. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
     private val sw = app as ScanWrightApp
     private val dao = sw.database.documents()
+    private val texts = sw.database.texts()
     val store = sw.store
 
     private val settings = sw.settings
@@ -47,10 +56,34 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
     val documents: StateFlow<List<ScanDocument>?> =
         dao.observeDocuments().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** The scans to show: searched and sorted. */
+    /** Pages whose read text holds the search, updated as more pages are read. */
+    private val textMatches: Flow<List<TextMatch>> = _query.flatMapLatest { query ->
+        val pattern = SearchText.likePattern(query)
+        if (pattern == null) flowOf(emptyList()) else texts.observeMatches(pattern)
+    }
+
+    /** The scans to show: searched by name and by the text on their pages, and sorted. */
     val shown: StateFlow<List<ScanDocument>?> =
-        combine(dao.observeDocuments(), _sort, _query) { all, sort, query -> arrange(all, sort, query) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        combine(dao.observeDocuments(), _sort, _query, textMatches) { all, sort, query, matches ->
+            arrange(all, sort, query, matches.mapTo(HashSet()) { it.documentId })
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** For each scan found by its text, a short piece of that text around the search, to show under its name. */
+    val snippets: StateFlow<Map<String, String>> =
+        combine(textMatches, _query) { matches, query ->
+            buildMap {
+                for (match in matches) {
+                    if (containsKey(match.documentId)) continue
+                    SearchText.snippet(match.text, query)?.let { put(match.documentId, it) }
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** The text read on each page of a scan so far. A page not read yet has no entry. */
+    fun observeText(id: String): Flow<List<PageText>> = texts.observe(id)
+
+    /** True when text recognition couldn't start on this phone. */
+    val textUnavailable: StateFlow<Boolean> = sw.textRecognition.unavailable
 
     fun setSort(value: SortOrder) {
         _sort.value = value
@@ -112,7 +145,7 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
         val names = Naming.distinctFileNames(documents.map { Naming.pdfFileName(it.name) })
         documents.zip(names).map { (document, name) ->
             val file = File(folder, name)
-            file.outputStream().use { PdfWriter.write(store.pages(document), it) }
+            file.outputStream().use { PdfWriter.write(pdfPages(document), it) }
             linkFor(file)
         }
     }
@@ -146,7 +179,14 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun savePdf(document: ScanDocument, target: Uri): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             val resolver = getApplication<Application>().contentResolver
-            resolver.openOutputStream(target, "wt")?.use { PdfWriter.write(store.pages(document), it) } ?: error("No stream")
+            resolver.openOutputStream(target, "wt")?.use { PdfWriter.write(pdfPages(document), it) } ?: error("No stream")
         }.isSuccess
     }
+
+    /** Each page's picture, with the words read on it (if any yet) for the PDF's hidden text. */
+    private fun pdfPages(document: ScanDocument): List<PdfWriter.Page> =
+        (1..document.pageCount).map { n ->
+            val words = store.words(document.id, n).takeIf { it.isFile }?.let { runCatching { PageWords.decode(it.readText()) }.getOrNull() }
+            PdfWriter.Page(store.page(document.id, n), words)
+        }
 }

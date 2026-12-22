@@ -22,10 +22,10 @@
     <string name="all_count">All (%1$d)</string>
     <string name="found_count">Found (%1$d)</string>
     <string name="search">Search</string>
-    <string name="search_hint">Search scans</string>
+    <string name="search_hint">Search names and text</string>
     <string name="close_search">Close search</string>
     <string name="clear_search">Clear search</string>
-    <string name="no_results">No scans called “%1$s”</string>
+    <string name="no_results">No scans with “%1$s” in their name or text</string>
     <string name="sort">Sort</string>
     <string name="sort_by">Sort by</string>
     <string name="sort_edited_newest">Last changed, newest first</string>
@@ -137,6 +137,14 @@
     <string name="name">Name</string>
     <string name="cancel">Cancel</string>
     <string name="move_to_trash">Move to Trash</string>
+    <string name="page_text">Text</string>
+    <string name="page_text_of_n">Text of page %1$d</string>
+    <string name="page_text_title">Text on page %1$d of %2$d</string>
+    <string name="text_reading">Still reading this page. Its text will show here in a moment.</string>
+    <string name="text_none">No text found on this page.</string>
+    <string name="text_unavailable">Text recognition couldn’t start on this phone, so this page hasn’t been read.</string>
+    <string name="copy_text">Copy text</string>
+    <string name="text_copied">Text copied</string>
 
     <!-- Home-screen widget -->
     <string name="widget_label">Scan</string>

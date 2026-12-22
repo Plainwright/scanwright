@@ -1,5 +1,8 @@
 package app.plainwright.scan.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,15 +17,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -33,10 +42,12 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +61,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,7 +72,10 @@ import app.plainwright.scan.image.Images
 import app.plainwright.scan.model.Naming
 import kotlinx.coroutines.launch
 
-/** One saved scan: its pages one under another, and Share, Save PDF, Rename and Delete along the bottom. */
+/**
+ * One saved scan: its pages one under another, each with a Text button for the text read on it,
+ * and Share, Save PDF, Rename and Delete along the bottom.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DocumentScreen(
@@ -77,6 +93,11 @@ fun DocumentScreen(
     var renaming by rememberSaveable { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var choosingShare by rememberSaveable { mutableStateOf(false) }
+    /** The page whose text is open, counted from 1, or 0 for none. */
+    var textPage by rememberSaveable { mutableIntStateOf(0) }
+    val textFlow = remember(id) { vm.observeText(id) }
+    val pageTexts by textFlow.collectAsStateWithLifecycle(emptyList())
+    val textUnavailable by vm.textUnavailable.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -180,13 +201,24 @@ fun DocumentScreen(
                                     Box(Modifier.fillMaxWidth().aspectRatio(0.707f))
                                 }
                             }
-                            Text(
-                                "${i + 1}",
-                                // The page picture above already says "Page 1 of 3".
-                                modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics {},
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "${i + 1}",
+                                    // The page picture above already says "Page 1 of 3".
+                                    modifier = Modifier.weight(1f).padding(start = 4.dp).clearAndSetSemantics {},
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                TextButton(
+                                    onClick = { textPage = i + 1 },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = resources.getString(R.string.page_text_of_n, i + 1)
+                                    },
+                                ) {
+                                    Icon(Icons.AutoMirrored.Outlined.Notes, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Text(stringResource(R.string.page_text), modifier = Modifier.padding(start = 6.dp))
+                                }
+                            }
                         }
                     }
                 }
@@ -207,6 +239,25 @@ fun DocumentScreen(
         )
     }
 
+    if (textPage > 0 && d != null) {
+        PageTextDialog(
+            page = textPage,
+            pageCount = d.pageCount,
+            text = pageTexts.firstOrNull { it.page == textPage }?.text,
+            unavailable = textUnavailable,
+            onCopy = { text ->
+                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.page_n_of_m, textPage, d.pageCount), text))
+                textPage = 0
+                // Android 13 and newer show their own note when something is copied.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    scope.launch { snackbar.showSnackbar(resources.getString(R.string.text_copied)) }
+                }
+            },
+            onDismiss = { textPage = 0 },
+        )
+    }
+
     if (choosingShare && d != null) {
         ShareChoiceDialog(
             pageCount = d.pageCount,
@@ -222,4 +273,44 @@ fun DocumentScreen(
             onDismiss = { choosingShare = false },
         )
     }
+}
+
+/**
+ * The text read on one page, to read, select or copy. [text] is null while the page hasn't been read yet, and empty
+ * when no text was found on it.
+ */
+@Composable
+private fun PageTextDialog(
+    page: Int,
+    pageCount: Int,
+    text: String?,
+    unavailable: Boolean,
+    onCopy: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.page_text_title, page, pageCount)) },
+        text = {
+            when {
+                text == null && unavailable -> Text(stringResource(R.string.text_unavailable))
+                text == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.text_reading), modifier = Modifier.padding(start = 16.dp))
+                }
+                text.isBlank() -> Text(stringResource(R.string.text_none))
+                else -> SelectionContainer {
+                    Text(text, modifier = Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = {
+            if (!text.isNullOrBlank()) {
+                TextButton(onClick = { onCopy(text) }) { Text(stringResource(R.string.copy_text)) }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+        },
+    )
 }
