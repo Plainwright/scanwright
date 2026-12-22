@@ -65,6 +65,10 @@ interface DocumentDao {
     @Query("SELECT * FROM documents WHERE id = :id")
     suspend fun get(id: String): ScanDocument?
 
+    /** Every scan, those in the Trash too, for a backup. */
+    @Query("SELECT * FROM documents ORDER BY createdAt DESC")
+    suspend fun all(): List<ScanDocument>
+
     @Query("SELECT name FROM documents")
     suspend fun allNames(): List<String>
 

@@ -3,6 +3,35 @@
 Everything added, changed or removed in ScanWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.2.1] - 2026-12-22
+
+Backups: every scan in one file you keep yourself, so a lost or broken phone doesn't take your scans with it.
+
+### Added
+- Back up, in the ⋮ menu: saves every scan, trashed ones too, with its pages, name, dates and the text read on it, to
+  one zip file wherever you pick, such as Downloads, a USB stick or a cloud folder another app provides. It goes
+  through Android's own file picker, so ScanWright needs no storage permission. The pages in the zip are ordinary JPG
+  pictures, so you can get at them on a computer without ScanWright.
+- Restore from backup, in the ⋮ menu: pick a backup and ScanWright says when it was made and how many scans it has.
+  Restoring adds the scans this phone doesn't have. It never deletes a scan and never adds one twice. A scan on both
+  keeps the name given last.
+- A box shows how far a backup or restore is, and keeps the screen on until it's done.
+
+### Safety
+- Every page is checked against the backup's own checksum before its scan is added. If a backup is damaged or cut
+  short, or the phone fills up, the scans that came through whole are kept and ScanWright says how many that is.
+- A backup that couldn't be finished is deleted, so half a file isn't mistaken for a whole one.
+- A file that isn't a ScanWright backup, or is from another Plainwright app or a newer ScanWright, is turned down with
+  a message saying which, and nothing is changed.
+
+### Development
+- The list inside the zip is `backup.json`, in the layout NoteWright and TaskWright use (`"format":
+  "plainwright-backup"`), with `"app": "scanwright"`. It is read and written with kotlinx.serialization.
+- 13 new unit tests, with damaged, cut-short and hostile zip files among them.
+
+### Permissions
+- Camera only, as in 0.2.0. Still no internet access.
+
 ## [0.2.0] - 2026-12-22
 
 Text recognition: ScanWright reads the text on your pages, on the phone, so you can find a scan by what's on it,

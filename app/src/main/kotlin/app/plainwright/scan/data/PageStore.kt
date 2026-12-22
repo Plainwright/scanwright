@@ -6,12 +6,15 @@ import java.io.File
 /**
  * Where the pictures live, all inside the app's own storage:
  * saved pages and where their words sit in `files/documents/<id>/`, photos of a scan in progress in `cache/session/`,
- * and PDFs and pictures made for sharing in `cache/share/`. The text recognition model is copied to `files/tessdata/`.
+ * PDFs and pictures made for sharing in `cache/share/`, and scans being restored in `files/restoring/`. The text recognition model is copied to `files/tessdata/`.
  */
 class PageStore(context: Context) {
     private val documents = File(context.filesDir, "documents")
     val session = File(context.cacheDir, "session")
     val shared = File(context.cacheDir, "share")
+
+    /** Scans being unpacked from a backup. Next to [documents], so a finished one is moved there, not copied. */
+    val restoring = File(context.filesDir, "restoring")
 
     fun folder(id: String) = File(documents, id)
 

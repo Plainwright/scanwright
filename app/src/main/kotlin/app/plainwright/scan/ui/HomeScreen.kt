@@ -10,7 +10,10 @@ import androidx.compose.material.icons.outlined.Deselect
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -57,11 +60,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -103,6 +108,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plainwright.scan.R
 import app.plainwright.scan.data.ScanDocument
 import app.plainwright.scan.image.Images
+import app.plainwright.scan.model.Backup
 import app.plainwright.scan.model.Naming
 import kotlinx.coroutines.launch
 
@@ -182,6 +188,29 @@ fun HomeScreen(
         }
     }
 
+    // Backups go through Android's own file picker, so ScanWright needs no storage permission.
+    val createBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(Backup.MIME_TYPE)) { uri ->
+        if (uri != null) vm.backups.save(uri)
+    }
+    val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.backups.open(uri)
+    }
+    val backupWork by vm.backups.work.collectAsStateWithLifecycle()
+    val pendingRestore by vm.backups.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(vm) {
+        vm.backups.messages.collect { snackbar.showSnackbar(it, withDismissAction = true, duration = SnackbarDuration.Long) }
+    }
+
+    /** Opens the file picker, or says so when the phone has none. */
+    fun pickFile(open: () -> Unit) {
+        menuOpen = false
+        try {
+            open()
+        } catch (_: ActivityNotFoundException) {
+            scope.launch { snackbar.showSnackbar(resources.getString(R.string.no_file_picker)) }
+        }
+    }
+
     BackHandler(enabled = searching) {
         searching = false
         vm.setQuery("")
@@ -241,6 +270,24 @@ fun HomeScreen(
                                     onClick = {
                                         menuOpen = false
                                         onTrash()
+                                    },
+                                )
+                                // Nothing to save yet: a backup of no scans would only look like one.
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.back_up)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Backup, contentDescription = null) },
+                                    enabled = all?.isNotEmpty() == true,
+                                    onClick = { pickFile { createBackup.launch(Backup.fileName(System.currentTimeMillis())) } },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.restore_from_backup)) },
+                                    leadingIcon = { Icon(Icons.Outlined.SettingsBackupRestore, contentDescription = null) },
+                                    onClick = {
+                                        pickFile {
+                                            openBackup.launch(
+                                                arrayOf(Backup.MIME_TYPE, "application/x-zip-compressed", "application/octet-stream"),
+                                            )
+                                        }
                                     },
                                 )
                                 DropdownMenuItem(
@@ -412,6 +459,9 @@ fun HomeScreen(
 
     // Making a PDF of many pages takes a moment; without this, it looks as if the tap did nothing.
     if (preparingShare) BusyDialog(stringResource(R.string.preparing_share))
+
+    pendingRestore?.let { RestoreDialog(it.contents, onRestore = vm.backups::restore, onCancel = vm.backups::cancelRestore) }
+    backupWork?.let { BackupBusyDialog(it) }
 }
 
 /** The top bar while choosing scans: how many, select all, and Share and Move to Trash for all of them at once. */
