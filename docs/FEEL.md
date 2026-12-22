@@ -83,6 +83,8 @@ These are the parts of those apps that ScanWright removes on purpose:
   English model; search finds scans by the text on their pages and shows the words around the match; each page has a
   Text button to read, select and copy its text; PDFs carry the text hidden under each page, so they can be searched
   and their text copied. Still no internet access.
+- **0.2.1:** a backup file with every scan, saved and restored through Android's file picker; restoring never deletes
+  anything. No change to permissions.
 - **Not yet, still to come:** the page's outline shown live in the camera before the photo is taken (both apps do
   this), automatic capture when the page is steady, camera modes for ID cards, books, whiteboards and QR codes, folders,
   importing PDF files, reordering pages, adding pages to a saved scan, and text recognition in more languages.

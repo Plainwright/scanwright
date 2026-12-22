@@ -42,6 +42,7 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = sw.database.documents()
     private val texts = sw.database.texts()
     val store = sw.store
+    val backups = sw.backups
 
     private val settings = sw.settings
 
@@ -108,6 +109,8 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             deleteFiles(dao.trashedBefore(Trash.cutoff(System.currentTimeMillis())))
             store.shared.deleteRecursively()
+            // Left behind if ScanWright was closed in the middle of restoring a backup.
+            if (backups.work.value == null) store.restoring.deleteRecursively()
         }
     }
 

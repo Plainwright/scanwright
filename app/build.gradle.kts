@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 // Release signing. The key never goes into git: Gradle reads where it is and its passwords from these Gradle
@@ -21,8 +22,8 @@ android {
         minSdk = 28 // Android 9
         targetSdk = 36 // Android 16
         // Raise versionCode by 1 for every release; versionName follows CHANGELOG.md.
-        versionCode = 8
-        versionName = "0.2.0"
+        versionCode = 9
+        versionName = "0.2.1"
 
         // Text recognition's native code is built for each kind of processor. Phones are ARM, and x86_64 covers
         // Chromebooks and emulators. 32-bit x86, which hardly any device running Android 9 or newer uses, is left
@@ -109,6 +110,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
+    // The list of scans inside a backup file.
+    implementation(libs.kotlinx.serialization.json)
     ksp(libs.androidx.room.compiler)
     // CameraX only: no Google Play services, no ML Kit.
     implementation(libs.androidx.camera.camera2)

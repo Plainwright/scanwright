@@ -146,6 +146,42 @@
     <string name="copy_text">Copy text</string>
     <string name="text_copied">Text copied</string>
 
+    <!-- Backup -->
+    <string name="back_up">Back up</string>
+    <string name="restore_from_backup">Restore from backup</string>
+    <string name="no_file_picker">This phone has no app for choosing files</string>
+    <string name="backup_saving">Saving your backup. Keep ScanWright open.</string>
+    <string name="backup_saving_n">Saving your backup: %1$d of %2$d. Keep ScanWright open.</string>
+    <string name="restore_working">Reading the backup. Keep ScanWright open.</string>
+    <string name="restore_working_n">Restoring your scans: %1$d of %2$d. Keep ScanWright open.</string>
+    <plurals name="backup_saved">
+        <item quantity="one">Backup saved with %d scan.</item>
+        <item quantity="other">Backup saved with %d scans.</item>
+    </plurals>
+    <plurals name="backup_missing">
+        <item quantity="one">%d scan was left out because its pictures are missing.</item>
+        <item quantity="other">%d scans were left out because their pictures are missing.</item>
+    </plurals>
+    <string name="backup_failed">Couldn’t save the backup. The place you chose may be full; try another.</string>
+    <string name="restore_title">Restore from backup?</string>
+    <!-- "This backup from Dec 22, 2026 has 42 scans." -->
+    <string name="restore_contents_dated">This backup from %1$s has %2$s.</string>
+    <string name="restore_contents">This backup has %1$s.</string>
+    <string name="restore_explain">They are added to the scans on this phone. Scans you already have aren’t added twice, and nothing is deleted.</string>
+    <plurals name="restore_done">
+        <item quantity="one">%1$d scan restored. Already on this phone: %2$d.</item>
+        <item quantity="other">%1$d scans restored. Already on this phone: %2$d.</item>
+    </plurals>
+    <string name="restore_nothing_new">Every scan in that backup is already on this phone.</string>
+    <string name="restore_partly">Restored %1$d of %2$d scans. The backup is damaged, or this phone is full.</string>
+    <string name="restore_failed">Couldn’t restore the backup. It may be damaged, or this phone may be full.</string>
+    <string name="restore_empty">That backup has no scans in it</string>
+    <string name="restore_cant_open">Couldn’t open that file</string>
+    <string name="restore_not_backup">That file isn’t a ScanWright backup</string>
+    <string name="restore_other_app">That backup is from another Plainwright app, not ScanWright</string>
+    <string name="restore_newer">That backup is from a newer ScanWright. Update ScanWright, then try again.</string>
+    <string name="restore_damaged">That backup is damaged and can’t be read. Nothing was changed.</string>
+
     <!-- Home-screen widget -->
     <string name="widget_label">Scan</string>
     <string name="widget_scan">Scan</string>

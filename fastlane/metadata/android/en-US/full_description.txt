@@ -9,6 +9,7 @@ What it does:
 * Search and sort your scans, in a grid or a list
 * Share one or several scans as PDF or JPG, or save a PDF to a folder you choose
 * A Trash that keeps deleted scans for 30 days
+* Back up every scan to one file you keep, and restore it on any phone
 * A home-screen widget and app shortcuts for New scan and Import photos
 
 Permissions: the camera, asked the first time you scan. Nothing else, not even internet access, so your scans stay on the device unless you share them.
