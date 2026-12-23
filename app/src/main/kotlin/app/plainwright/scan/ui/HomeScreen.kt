@@ -69,6 +69,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.DropdownMenu
@@ -130,6 +131,7 @@ fun HomeScreen(
     onMessageShown: () -> Unit,
     onScan: () -> Unit,
     onImport: () -> Unit,
+    onImportPdf: () -> Unit,
     onOpen: (ScanDocument) -> Unit,
     onTrash: () -> Unit,
     onAbout: () -> Unit,
@@ -269,8 +271,29 @@ fun HomeScreen(
                         }) {
                             Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.search))
                         }
-                        IconButton(onClick = onImport) {
-                            Icon(Icons.Outlined.PhotoLibrary, contentDescription = stringResource(R.string.import_photos))
+                        Box {
+                            var importMenu by remember { mutableStateOf(false) }
+                            IconButton(onClick = { importMenu = true }) {
+                                Icon(Icons.Outlined.PhotoLibrary, contentDescription = stringResource(R.string.import_short))
+                            }
+                            DropdownMenu(expanded = importMenu, onDismissRequest = { importMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.import_photos)) },
+                                    leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, contentDescription = null) },
+                                    onClick = {
+                                        importMenu = false
+                                        onImport()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.import_pdf)) },
+                                    leadingIcon = { Icon(Icons.Outlined.PictureAsPdf, contentDescription = null) },
+                                    onClick = {
+                                        importMenu = false
+                                        onImportPdf()
+                                    },
+                                )
+                            }
                         }
                         Box {
                             IconButton(onClick = { menuOpen = true }) {

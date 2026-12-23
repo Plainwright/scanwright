@@ -7,9 +7,11 @@ import android.graphics.Canvas
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RectF
 import android.net.Uri
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
+import app.plainwright.scan.model.CardSheet
 import app.plainwright.scan.model.Filters
 import app.plainwright.scan.model.PageFilter
 import app.plainwright.scan.model.PageFinder
@@ -112,6 +114,24 @@ object Images {
         small.getPixels(pixels, 0, w, 0, 0, w, h)
         if (small !== photo) small.recycle()
         return PageFinder.find(pixels, w, h)
+    }
+
+    /** The front and the back of a card on one white page; see [CardSheet]. */
+    fun cardSheet(front: Bitmap, back: Bitmap): Bitmap {
+        val page = createBitmap(CardSheet.WIDTH, CardSheet.HEIGHT)
+        Canvas(page).apply {
+            drawColor(android.graphics.Color.WHITE)
+            listOf(front, back).forEachIndexed { side, picture ->
+                val at = CardSheet.place(side, picture.width, picture.height)
+                drawBitmap(
+                    picture,
+                    null,
+                    RectF(at.left, at.top, at.left + at.width, at.top + at.height),
+                    Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG),
+                )
+            }
+        }
+        return page
     }
 
     /** Straighten and filter: the page as it will be saved. */

@@ -10,6 +10,7 @@ ksp = "2.3.15"
 room = "2.8.4"
 camerax = "1.7.0"
 tesseract4android = "4.9.0"
+zxing = "3.5.3"
 # 1.11.0 is the newest kotlinx.serialization built for Kotlin 2.3.20; 1.12 and later need Kotlin 2.4.
 kotlinxSerialization = "1.11.0"
 
@@ -33,6 +34,7 @@ androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", versi
 androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 tesseract4android = { module = "cz.adaptech.tesseract4android:tesseract4android", version.ref = "tesseract4android" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

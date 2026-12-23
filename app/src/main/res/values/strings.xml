@@ -54,6 +54,30 @@
     <!-- Camera -->
     <string name="close">Close</string>
     <string name="take_photo">Take photo</string>
+    <string name="import_pdf">Import a PDF</string>
+    <string name="pdf_locked">That PDF is locked with a password, so ScanWright can\'t open it.</string>
+    <string name="pdf_unreadable">ScanWright couldn\'t read that PDF. It may be damaged.</string>
+    <string name="pdf_no_picker">This phone has no app to pick files with.</string>
+    <string name="mode_id_card">ID card</string>
+    <string name="mode_qr">QR code</string>
+    <!-- The switch in the camera's top bar: ScanWright takes the picture by itself. -->
+    <string name="auto_on">Auto on</string>
+    <string name="auto_off">Auto off</string>
+    <string name="auto_looking">Looking for the page</string>
+    <string name="auto_hold_still">Hold still</string>
+    <string name="card_front">Front of the card, inside the frame</string>
+    <string name="card_back">Now turn it over: the back</string>
+    <string name="code_hint">Point the camera at the code</string>
+    <string name="code_says">This code says</string>
+    <string name="code_wifi">Wi-Fi: %1$s</string>
+    <string name="code_wifi_password">Password: %1$s</string>
+    <string name="code_wifi_open">No password</string>
+    <string name="code_copy_password">Copy password</string>
+    <string name="code_web_note">Open it only if you know this site. ScanWright has no internet access, so it opens in your browser.</string>
+    <string name="code_no_app">No app on this phone can open that</string>
+    <string name="open">Open</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
     <string name="import_short">Import</string>
     <string name="single">Single</string>
     <string name="batch">Batch</string>
@@ -71,7 +95,7 @@
     <string name="camera_refused_body">The camera is used only to photograph your pages, and the photos stay on this phone. To scan, allow Camera for ScanWright in Settings. You can still import photos you already took.</string>
     <string name="open_settings">Open Settings</string>
     <string name="not_now">Not now</string>
-    <string name="adding_photos">Adding photos…</string>
+    <string name="adding_pages">Adding pages…</string>
     <plurals name="shared_too_many">
         <item quantity="one">Only the first photo was added. Share the rest as another scan.</item>
         <item quantity="other">Only the first %d photos were added. Share the rest as another scan.</item>

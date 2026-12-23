@@ -1,6 +1,7 @@
 package app.plainwright.scan
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -152,6 +153,19 @@ class MainActivity : ComponentActivity() {
                         scan.importNoticeShown()
                     }
                 }
+                val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                    if (uri != null) {
+                        scan.importPdf(uri)
+                        route = Routes.REVIEW
+                    }
+                }
+                val pdfProblem by scan.pdfProblem.collectAsStateWithLifecycle()
+                LaunchedEffect(pdfProblem) {
+                    val problem = pdfProblem ?: return@LaunchedEffect
+                    val text = if (problem == ScanViewModel.PdfProblem.LOCKED) R.string.pdf_locked else R.string.pdf_unreadable
+                    Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show()
+                    scan.pdfProblemShown()
+                }
                 fun import() = pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
 
                 LaunchedEffect(request) {
@@ -242,13 +256,22 @@ class MainActivity : ComponentActivity() {
                             scanFolder = documents.folder.value
                             import()
                         },
+                        onImportPdf = {
+                            addingTo = null
+                            scanFolder = documents.folder.value
+                            try {
+                                pickPdf.launch(arrayOf("application/pdf"))
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(this@MainActivity, R.string.pdf_no_picker, Toast.LENGTH_LONG).show()
+                            }
+                        },
                         onOpen = { doc -> route = Routes.doc(doc.id) },
                         onTrash = { route = Routes.TRASH },
                         onAbout = { route = Routes.ABOUT },
                     )
                 }
 
-                if (importing) BusyDialog(stringResource(R.string.adding_photos))
+                if (importing) BusyDialog(stringResource(R.string.adding_pages))
 
                 if (cameraRefused) {
                     AlertDialog(

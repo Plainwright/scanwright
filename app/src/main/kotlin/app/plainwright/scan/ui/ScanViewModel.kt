@@ -2,7 +2,9 @@ package app.plainwright.scan.ui
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.util.LruCache
 import androidx.camera.core.ImageProxy
 import androidx.lifecycle.AndroidViewModel
@@ -11,6 +13,8 @@ import androidx.room.withTransaction
 import app.plainwright.scan.ScanWrightApp
 import app.plainwright.scan.data.ScanDocument
 import app.plainwright.scan.image.Images
+import app.plainwright.scan.model.CameraMode
+import app.plainwright.scan.model.CardSheet
 import app.plainwright.scan.model.Naming
 import app.plainwright.scan.model.PageFilter
 import app.plainwright.scan.model.PageOrder
@@ -19,6 +23,7 @@ import app.plainwright.scan.model.pageNumbers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +34,10 @@ import java.io.File
 import java.util.UUID
 
 private const val FILTER_PREVIEW_SIDE = 240
+
+/** Longest side of an imported PDF page: about 200 dots an inch on A4. */
+private const val PDF_SIDE = 2340
+private const val MAX_PDF_PAGES = 200
 
 /** One page of the scan in progress: the upright photo, where its corners are, and its filter. */
 data class DraftPage(
@@ -57,15 +66,26 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = sw.settings
 
     /** Batch keeps the camera open for page after page; Single goes to the corners after each photo. */
-    private val _batch = MutableStateFlow(settings.batch)
-    val batch: StateFlow<Boolean> = _batch.asStateFlow()
+    private val _mode = MutableStateFlow(if (settings.batch) CameraMode.BATCH else CameraMode.SINGLE)
+
+    /** What the camera is for. Single or Batch is remembered; cards and codes are for the moment. */
+    val mode: StateFlow<CameraMode> = _mode.asStateFlow()
+
+    private val _auto = MutableStateFlow(settings.auto)
+    val auto: StateFlow<Boolean> = _auto.asStateFlow()
 
     private val _grid = MutableStateFlow(settings.grid)
     val grid: StateFlow<Boolean> = _grid.asStateFlow()
 
-    fun setBatch(value: Boolean) {
-        _batch.value = value
-        settings.batch = value
+    fun setMode(value: CameraMode) {
+        _mode.value = value
+        dropCard()
+        if (value == CameraMode.SINGLE || value == CameraMode.BATCH) settings.batch = value == CameraMode.BATCH
+    }
+
+    fun setAuto(value: Boolean) {
+        _auto.value = value
+        settings.auto = value
     }
 
     fun setGrid(value: Boolean) {
@@ -178,6 +198,115 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
                 _pending.update { it - 1 }
             }
         }
+    }
+
+    private var cardFront: Bitmap? = null
+    private val _cardSide = MutableStateFlow(0)
+
+    /** Which side of the card the camera waits for: 0 the front, 1 the back. */
+    val cardSide: StateFlow<Int> = _cardSide.asStateFlow()
+
+    /** Forgets the front of a card whose back never came. */
+    fun dropCard() {
+        cardFront = null
+        _cardSide.value = 0
+    }
+
+    /**
+     * One side of a card, held in the frame: cut out along its edges and straightened. The front is kept until the back is
+     * there; then both go on one page, which is added like any other. [onDone] is called on the main thread once that is on
+     * its way, or with an error when a photo couldn't be used.
+     */
+    fun addCardSide(image: ImageProxy, onDone: (finished: Boolean) -> Unit) {
+        val back = _cardSide.value == 1
+        _pending.update { it + 1 }
+        viewModelScope.launch {
+            var finished = false
+            try {
+                finished = withContext(oneAtATime) {
+                    val photo = image.use { Images.scaleDown(Images.rotate(it.toBitmap(), it.imageInfo.rotationDegrees), Images.MAX_SIDE) }
+                    val guide = CardSheet.guide(photo.width, photo.height)
+                    val side = Images.straighten(photo, CardSheet.edges(runCatching { Images.findPage(photo) }.getOrNull(), guide))
+                    photo.recycle()
+                    val front = cardFront
+                    if (!back || front == null) {
+                        cardFront = side
+                        false
+                    } else {
+                        addBitmap(Images.cardSheet(front, side), Quad.Full, null)
+                        true
+                    }
+                }
+                if (finished) dropCard() else if (cardFront != null) _cardSide.value = 1
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // The same side can simply be taken again.
+            } finally {
+                _pending.update { it - 1 }
+                onDone(finished)
+            }
+        }
+    }
+
+    /** Why a PDF couldn't be imported, until the screen has said so. */
+    enum class PdfProblem { LOCKED, UNREADABLE }
+
+    private val _pdfProblem = MutableStateFlow<PdfProblem?>(null)
+    val pdfProblem: StateFlow<PdfProblem?> = _pdfProblem.asStateFlow()
+
+    fun pdfProblemShown() {
+        _pdfProblem.value = null
+    }
+
+    /** Every page of the PDF at [uri] as a page of the scan. Android draws them; pages past [MAX_PDF_PAGES] are left out. */
+    fun importPdf(uri: Uri) {
+        _importing.value = true
+        showNextNewPage = true
+        viewModelScope.launch {
+            try {
+                withContext(oneAtATime) {
+                    val file = store.newSessionFile("import.pdf")
+                    try {
+                        file.parentFile?.mkdirs()
+                        // A copy of its own, because Android can only draw from a file it can jump around in.
+                        val input = getApplication<Application>().contentResolver.openInputStream(uri) ?: error("Can't open the file")
+                        input.use { from -> file.outputStream().use { from.copyTo(it) } }
+                        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                            PdfRenderer(descriptor).use { pdf ->
+                                for (i in 0 until minOf(pdf.pageCount, MAX_PDF_PAGES)) {
+                                    ensureActive()
+                                    addBitmap(pdf.openPage(i).use(::drawn), Quad.Full, null)
+                                }
+                                if (pdf.pageCount == 0) _pdfProblem.value = PdfProblem.UNREADABLE
+                            }
+                        }
+                    } finally {
+                        file.delete()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SecurityException) {
+                // What Android says for a PDF that needs a password.
+                _pdfProblem.value = PdfProblem.LOCKED
+            } catch (_: Throwable) {
+                _pdfProblem.value = PdfProblem.UNREADABLE
+            } finally {
+                _importing.value = false
+            }
+        }
+    }
+
+    private fun drawn(page: PdfRenderer.Page): Bitmap {
+        val scale = PDF_SIDE.toFloat() / maxOf(page.width, page.height, 1)
+        val bitmap = Bitmap.createBitmap(
+            (page.width * scale).toInt().coerceAtLeast(1), (page.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888,
+        )
+        // Paper is white, but a PDF page without a background is see-through.
+        bitmap.eraseColor(android.graphics.Color.WHITE)
+        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+        return bitmap
     }
 
     /**
@@ -364,6 +493,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         _pages.value.forEach { it.file.delete() }
         _pages.value = emptyList()
         _retakeIndex.value = null
+        dropCard()
         _current.value = 0
         _saved.value = null
         showNextNewPage = true
