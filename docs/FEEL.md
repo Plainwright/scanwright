@@ -87,6 +87,6 @@ These are the parts of those apps that ScanWright removes on purpose:
   anything. No change to permissions.
 - **0.3.0:** folders, in a row above the scans; adding pages to a saved scan, moving them by dragging, and taking them out.
   No change to permissions.
-- **Not yet, still to come:** the page's outline shown live in the camera before the photo is taken (both apps do
-  this), automatic capture when the page is steady, camera modes for ID cards, books, whiteboards and QR codes,
-  importing PDF files, and text recognition in more languages.
+- **0.4.0:** Auto in the camera, which outlines the page live and takes it once it is still; ID card and QR code next to Single and
+  Batch; and importing PDFs. No change to permissions.
+- **Not yet, still to come:** camera modes for books and whiteboards, and text recognition in more languages.

@@ -22,6 +22,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(BATCH, false)
         set(value) = prefs.edit { putBoolean(BATCH, value) }
 
+    /** The camera takes the picture by itself once the page is still. Off unless chosen. */
+    var auto: Boolean
+        get() = prefs.getBoolean(AUTO, false)
+        set(value) = prefs.edit { putBoolean(AUTO, value) }
+
     /** Grid lines over the camera picture, to help keep the page straight. */
     var grid: Boolean
         get() = prefs.getBoolean(GRID, false)
@@ -39,6 +44,7 @@ class Settings(context: Context) {
         const val SORT = "sort"
         const val VIEW = "view"
         const val BATCH = "batch"
+        const val AUTO = "auto"
         const val GRID = "grid"
         const val SOUND = "sound"
     }

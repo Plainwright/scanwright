@@ -3,6 +3,26 @@
 Everything added, changed or removed in ScanWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.4.0] - 2026-12-23
+
+The camera takes the picture by itself, puts both sides of a card on one page, and reads codes. And PDFs can come in.
+
+### Added
+- **Auto**, at the top of the camera: it draws the page's edges as you move, and takes the picture once the page is still. In Batch,
+  turn the page and it takes the next one; the same page is never taken twice. Off until you turn it on.
+- **ID card**, next to Single and Batch: take the front, then the back, inside the frame, and both are put on one A4 page.
+- **QR code**: point the camera at a QR code or barcode to see what it says, then copy, share or open it. For a web address it shows
+  the site it really goes to, and nothing opens by itself. Wi-Fi codes show the network and its password.
+- **Import a PDF**, under Import on the home screen: each page becomes a page of a new scan, so you can search and copy its text.
+
+### Development
+- Codes are read with [ZXing](https://github.com/zxing/zxing) 3.5.3, under the Apache License 2.0. It runs on the phone and needs no
+  permission.
+- 17 new unit tests.
+
+### Permissions
+- Camera only, as in 0.3.0. Still no internet access.
+
 ## [0.3.0] - 2026-12-23
 
 Folders, and changing the pages of a scan you already saved.

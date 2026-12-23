@@ -1,18 +1,28 @@
 package app.plainwright.scan.ui
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
+import android.util.Size
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.BackHandler
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.view.PreviewView
@@ -30,6 +40,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,15 +67,19 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import android.media.MediaActionSound
@@ -80,8 +96,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -95,7 +113,19 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plainwright.scan.R
+import app.plainwright.scan.model.CameraMode
+import app.plainwright.scan.model.CardSheet
+import app.plainwright.scan.model.CodeContent
+import app.plainwright.scan.model.Quad
+import app.plainwright.scan.model.SteadyPage
 import kotlinx.coroutines.launch
+import java.util.concurrent.Executors
+
+/** What the live picture is searched for between photos. */
+private enum class Looking { NOT, FOR_PAGE, FOR_CODES }
+
+/** The camera picture held upright: three wide, four high. */
+private const val CAMERA_ASPECT = 3f / 4f
 
 private val flashModes = listOf(ImageCapture.FLASH_MODE_OFF, ImageCapture.FLASH_MODE_AUTO, ImageCapture.FLASH_MODE_ON)
 
@@ -117,7 +147,17 @@ fun CameraScreen(
     val pending by vm.pending.collectAsStateWithLifecycle()
     val retakeIndex by vm.retakeIndex.collectAsStateWithLifecycle()
     val count = pages.size + pending
-    val batch by vm.batch.collectAsStateWithLifecycle()
+    val chosenMode by vm.mode.collectAsStateWithLifecycle()
+    // Taking one page again is one ordinary photo, whatever the camera was for.
+    val mode = if (retakeIndex != null) CameraMode.SINGLE else chosenMode
+    val auto by vm.auto.collectAsStateWithLifecycle()
+    val cardSide by vm.cardSide.collectAsStateWithLifecycle()
+    val looksForPage = auto && (mode == CameraMode.SINGLE || mode == CameraMode.BATCH)
+    /** The page as the camera sees it now, and how long until it is taken. */
+    var seen by remember { mutableStateOf<Quad?>(null) }
+    var wait by remember { mutableFloatStateOf(0f) }
+    var code by rememberSaveable { mutableStateOf<String?>(null) }
+    val steady = remember { SteadyPage() }
     val grid by vm.grid.collectAsStateWithLifecycle()
     val sound by vm.sound.collectAsStateWithLifecycle()
     // In some countries the law asks for a shutter sound. There it always plays, and the switch is left out.
@@ -158,8 +198,19 @@ fun CameraScreen(
     }
     LaunchedEffect(flash) { capture.flashMode = flash }
 
-    DisposableEffect(lifecycleOwner) {
+    /** Called on the main thread with the page each time the camera has looked for it. */
+    val onPage = remember { mutableStateOf<(Quad?) -> Unit>({}) }
+    val onCode = rememberUpdatedState<(String) -> Unit> { if (code == null) code = it }
+    val looking = when {
+        mode == CameraMode.QR -> Looking.FOR_CODES
+        looksForPage -> Looking.FOR_PAGE
+        else -> Looking.NOT
+    }
+
+    DisposableEffect(lifecycleOwner, looking) {
         var provider: ProcessCameraProvider? = null
+        val worker = Executors.newSingleThreadExecutor()
+        val main = ContextCompat.getMainExecutor(context)
         val job = scope.launch {
             try {
                 val p = ProcessCameraProvider.awaitInstance(context)
@@ -167,7 +218,32 @@ fun CameraScreen(
                 val preview = Preview.Builder().setResolutionSelector(fourByThree).build()
                 preview.setSurfaceProvider(previewView.surfaceProvider)
                 p.unbindAll()
-                val camera = p.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
+                // Codes are small, so they are looked for in a bigger picture than a page is.
+                val analysis = if (looking == Looking.NOT) null else {
+                    val size = if (looking == Looking.FOR_CODES) Size(1280, 960) else Size(640, 480)
+                    ImageAnalysis.Builder()
+                        .setResolutionSelector(
+                            ResolutionSelector.Builder()
+                                .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                                .setResolutionStrategy(ResolutionStrategy(size, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+                                .build(),
+                        )
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build()
+                        .apply {
+                            setAnalyzer(
+                                worker,
+                                if (looking == Looking.FOR_CODES) {
+                                    CodeLooker { text -> main.execute { onCode.value(text) } }
+                                } else {
+                                    PageLooker { quad -> main.execute { onPage.value(quad) } }
+                                },
+                            )
+                        }
+                }
+                // Reading codes takes no photos.
+                val uses = listOfNotNull(preview, capture.takeIf { looking != Looking.FOR_CODES }, analysis)
+                val camera = p.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, *uses.toTypedArray<UseCase>())
                 hasFlash = camera.cameraInfo.hasFlashUnit()
                 cameraFailed = false
             } catch (e: Exception) {
@@ -177,6 +253,9 @@ fun CameraScreen(
         onDispose {
             job.cancel()
             provider?.unbindAll()
+            worker.shutdown()
+            seen = null
+            wait = 0f
         }
     }
 
@@ -186,6 +265,8 @@ fun CameraScreen(
                 vm.startRetake(null)
                 onReview()
             }
+            // The front of a card is taken: back starts the card again.
+            cardSide == 1 -> vm.dropCard()
             count > 0 -> askDiscard = true
             else -> onClose()
         }
@@ -194,7 +275,10 @@ fun CameraScreen(
 
     fun shoot() {
         // Single: straight to the corners after each photo. Batch: keep the camera open.
-        val goToReview = retakeIndex != null || !batch
+        val card = mode == CameraMode.ID_CARD
+        val goToReview = mode != CameraMode.BATCH
+        steady.tookByHand(seen)
+        wait = 0f
         if (goToReview) {
             if (takingOne) return
             takingOne = true
@@ -213,6 +297,13 @@ fun CameraScreen(
                 }
 
                 override fun onCaptureSuccess(image: ImageProxy) {
+                    if (card) {
+                        vm.addCardSide(image) { finished ->
+                            takingOne = false
+                            if (finished) onReview()
+                        }
+                        return
+                    }
                     vm.addCapture(image)
                     if (goToReview) onReview()
                 }
@@ -223,6 +314,17 @@ fun CameraScreen(
                 }
             },
         )
+    }
+
+    SideEffect {
+        onPage.value = { quad ->
+            seen = quad
+            // With a menu or a question open, nothing is taken behind it.
+            if (!menuOpen && !askDiscard && !takingOne) {
+                if (steady.see(quad, SystemClock.elapsedRealtime())) shoot()
+                wait = steady.progress
+            }
+        }
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -242,7 +344,23 @@ fun CameraScreen(
                     textAlign = TextAlign.Center,
                     fontWeight = FontWeight.Bold,
                 )
-                if (hasFlash) {
+                if (mode == CameraMode.SINGLE || mode == CameraMode.BATCH) {
+                    // Says what it does now, not only by its colour.
+                    TextButton(
+                        onClick = { vm.setAuto(!auto) },
+                        modifier = Modifier.semantics {
+                            role = Role.Switch
+                            toggleableState = ToggleableState(auto)
+                        },
+                    ) {
+                        Text(
+                            stringResource(if (auto) R.string.auto_on else R.string.auto_off),
+                            color = if (auto) MaterialTheme.colorScheme.primary else Color.White,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                if (hasFlash && mode != CameraMode.QR) {
                     val (icon, label) = when (flash) {
                         ImageCapture.FLASH_MODE_ON -> Icons.Filled.FlashOn to R.string.flash_on
                         ImageCapture.FLASH_MODE_AUTO -> Icons.Filled.FlashAuto to R.string.flash_auto
@@ -292,6 +410,29 @@ fun CameraScreen(
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
                 if (grid) GridLines(Modifier.fillMaxSize())
+                if (looksForPage) PageOutline(seen, CAMERA_ASPECT, MaterialTheme.colorScheme.primary, wait, Modifier.fillMaxSize())
+                if (mode == CameraMode.ID_CARD) {
+                    PageOutline(CardSheet.guide(3, 4), CAMERA_ASPECT, Color.White, 0f, Modifier.fillMaxSize(), dim = true)
+                }
+                val hint = when (mode) {
+                    CameraMode.ID_CARD -> stringResource(if (cardSide == 0) R.string.card_front else R.string.card_back)
+                    CameraMode.QR -> stringResource(R.string.code_hint)
+                    else -> if (looksForPage) stringResource(if (seen == null) R.string.auto_looking else R.string.auto_hold_still) else null
+                }
+                if (hint != null) {
+                    Text(
+                        hint,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(16.dp)
+                            .background(Color.Black.copy(alpha = 0.6f), CircleShape)
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
                 Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = blink.value)))
                 if (cameraFailed) {
                     Text(
@@ -304,9 +445,9 @@ fun CameraScreen(
             }
 
             if (retakeIndex == null) {
-                SingleBatchSwitch(
-                    batch = batch,
-                    onChange = vm::setBatch,
+                ModeSwitch(
+                    mode = mode,
+                    onChange = vm::setMode,
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp),
                 )
             }
@@ -322,12 +463,34 @@ fun CameraScreen(
                         ToolButton(Icons.Outlined.PhotoLibrary, stringResource(R.string.import_short), onImport, tint = Color.White)
                     }
                 }
-                Shutter(enabled = !cameraFailed, onClick = { shoot() })
+                if (mode == CameraMode.QR) Box(Modifier.size(80.dp)) else Shutter(enabled = !cameraFailed, onClick = { shoot() })
                 Box(Modifier.size(width = 80.dp, height = 64.dp), contentAlignment = Alignment.Center) {
                     if (count > 0 && retakeIndex == null) PagesButton(vm, pages.lastOrNull(), count, onReview)
                 }
             }
         }
+    }
+
+    code?.let { text ->
+        CodeSheet(
+            content = CodeContent.of(text),
+            onOpen = { address ->
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(context, R.string.code_no_app, Toast.LENGTH_SHORT).show()
+                }
+            },
+            onCopy = { words ->
+                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(null, words))
+                // Android 13 and newer say so themselves.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
+            },
+            onShare = { words ->
+                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words), null))
+            },
+            onDismiss = { code = null },
+        )
     }
 
     if (askDiscard) {
@@ -443,13 +606,19 @@ private fun PagesButton(vm: ScanViewModel, last: DraftPage?, count: Int, onClick
     }
 }
 
-/** Single or Batch, a small two-part switch just above the shutter. */
+/** Single, Batch, ID card or QR code: a small switch just above the shutter. */
 @Composable
-private fun SingleBatchSwitch(batch: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+private fun ModeSwitch(mode: CameraMode, onChange: (CameraMode) -> Unit, modifier: Modifier = Modifier) {
     Surface(modifier = modifier, shape = CircleShape, color = Color.Black.copy(alpha = 0.55f), contentColor = Color.White) {
-        Row(Modifier.padding(3.dp)) {
-            listOf(false to R.string.single, true to R.string.batch).forEach { (value, label) ->
-                val chosen = batch == value
+        // On a narrow phone, or with large text, the switch scrolls sideways.
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(3.dp)) {
+            listOf(
+                CameraMode.SINGLE to R.string.single,
+                CameraMode.BATCH to R.string.batch,
+                CameraMode.ID_CARD to R.string.mode_id_card,
+                CameraMode.QR to R.string.mode_qr,
+            ).forEach { (value, label) ->
+                val chosen = mode == value
                 Surface(
                     onClick = { onChange(value) },
                     shape = CircleShape,
@@ -459,7 +628,7 @@ private fun SingleBatchSwitch(batch: Boolean, onChange: (Boolean) -> Unit, modif
                 ) {
                     Text(
                         stringResource(label),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
                     )
