@@ -3,7 +3,7 @@
 Everything added, changed or removed in ScanWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
-## [0.3.0] - 2026-12-22
+## [0.3.0] - 2026-12-23
 
 Folders, and changing the pages of a scan you already saved.
 
