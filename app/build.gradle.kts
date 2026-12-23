@@ -22,8 +22,8 @@ android {
         minSdk = 28 // Android 9
         targetSdk = 36 // Android 16
         // Raise versionCode by 1 for every release; versionName follows CHANGELOG.md.
-        versionCode = 9
-        versionName = "0.2.1"
+        versionCode = 10
+        versionName = "0.3.0"
 
         // Text recognition's native code is built for each kind of processor. Phones are ARM, and x86_64 covers
         // Chromebooks and emulators. 32-bit x86, which hardly any device running Android 9 or newer uses, is left

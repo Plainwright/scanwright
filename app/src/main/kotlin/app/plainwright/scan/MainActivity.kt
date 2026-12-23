@@ -32,6 +32,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.plainwright.common.about.AboutPlainwrightScreen
 import app.plainwright.common.theme.PlainwrightColors
 import app.plainwright.common.theme.PlainwrightTheme
+import app.plainwright.scan.ui.ArrangePagesScreen
 import app.plainwright.scan.ui.BusyDialog
 import app.plainwright.scan.ui.CameraScreen
 import app.plainwright.scan.ui.DocumentScreen
@@ -45,7 +46,7 @@ import app.plainwright.scan.ui.TrashScreen
 /** ScanWright's colour: teal, with ink text on top of it. */
 val ScanTeal = Color(0xFF0D9488)
 
-/** Where the app is: the list, the camera, the review of a new scan, one saved scan ("doc/<id>"), the Trash or About. */
+/** Where the app is: the list, the camera, the review of a new scan, one saved scan ("doc/<id>"), arranging its pages ("pages/<id>"), the Trash or About. */
 private object Routes {
     const val HOME = "home"
     const val CAMERA = "camera"
@@ -53,6 +54,7 @@ private object Routes {
     const val TRASH = "trash"
     const val ABOUT = "about"
     fun doc(id: String) = "doc/$id"
+    fun pages(id: String) = "pages/$id"
 }
 
 /** Most photos one import may add; well under what the system photo picker allows. */
@@ -89,9 +91,22 @@ class MainActivity : ComponentActivity() {
                 val importing by scan.importing.collectAsStateWithLifecycle()
                 val importSkipped by scan.importSkipped.collectAsStateWithLifecycle()
 
-                // Back to the list, or, for photos shared from another app, back to that app.
+                /** The saved scan more pages are being added to, or null while making a new scan. */
+                var addingTo by rememberSaveable { mutableStateOf<String?>(null) }
+                /** The folder that was open when a new scan was started; it goes in there. */
+                var scanFolder by rememberSaveable { mutableStateOf<String?>(null) }
+                LaunchedEffect(addingTo, scanFolder) { scan.saveInto(addingTo, scanFolder) }
+
+                // Back to the list, to the scan pages were being added to, or, for photos shared from another app,
+                // back to that app.
                 fun leave() {
-                    if (openedByShare) finish() else route = Routes.HOME
+                    val back = addingTo
+                    addingTo = null
+                    when {
+                        back != null -> route = Routes.doc(back)
+                        openedByShare -> finish()
+                        else -> route = Routes.HOME
+                    }
                 }
                 // A scan in progress lives only while the app runs; after a restart, or an import where no photo
                 // could be opened, there is nothing to review. The check reads the view model itself, not the
@@ -125,6 +140,9 @@ class MainActivity : ComponentActivity() {
                     if (uris.isNotEmpty()) {
                         scan.import(uris)
                         route = Routes.REVIEW
+                    } else if (route != Routes.REVIEW && route != Routes.CAMERA) {
+                        // Nothing picked, so nothing is being added to a scan any more.
+                        addingTo = null
                     }
                 }
                 LaunchedEffect(importSkipped) {
@@ -137,7 +155,13 @@ class MainActivity : ComponentActivity() {
                 fun import() = pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
 
                 LaunchedEffect(request) {
-                    when (val r = request ?: return@LaunchedEffect) {
+                    val r = request ?: return@LaunchedEffect
+                    // A scan started from outside is a new one, unless pages are waiting to be added somewhere already.
+                    if (scan.pages.value.isEmpty()) {
+                        addingTo = null
+                        scanFolder = null
+                    }
+                    when (r) {
                         LaunchRequest.Scan -> {
                             scan.startRetake(null)
                             startScan()
@@ -169,7 +193,10 @@ class MainActivity : ComponentActivity() {
                             scan.startRetake(index)
                             startScan()
                         },
-                        onSaved = { id -> route = Routes.doc(id) },
+                        onSaved = { id ->
+                            addingTo = null
+                            route = Routes.doc(id)
+                        },
                         onDiscarded = { if (!scan.importing.value) leave() },
                     )
                     route == Routes.TRASH -> TrashScreen(vm = documents, onBack = { route = Routes.HOME })
@@ -182,11 +209,20 @@ class MainActivity : ComponentActivity() {
                             onBack = { route = Routes.HOME },
                         )
                     }
+                    route.startsWith("pages/") -> {
+                        val id = route.removePrefix("pages/")
+                        ArrangePagesScreen(id = id, vm = documents, onDone = { route = Routes.doc(id) })
+                    }
                     route.startsWith("doc/") -> DocumentScreen(
                         id = route.removePrefix("doc/"),
                         vm = documents,
                         onBack = { route = Routes.HOME },
                         onSystemBack = { leave() },
+                        onAddPages = { camera ->
+                            addingTo = route.removePrefix("doc/")
+                            if (camera) startScan() else import()
+                        },
+                        onArrange = { route = Routes.pages(route.removePrefix("doc/")) },
                         onTrashed = { id ->
                             message = HomeMessage(id)
                             route = Routes.HOME
@@ -196,8 +232,16 @@ class MainActivity : ComponentActivity() {
                         vm = documents,
                         message = message,
                         onMessageShown = { message = null },
-                        onScan = { startScan() },
-                        onImport = { import() },
+                        onScan = {
+                            addingTo = null
+                            scanFolder = documents.folder.value
+                            startScan()
+                        },
+                        onImport = {
+                            addingTo = null
+                            scanFolder = documents.folder.value
+                            import()
+                        },
                         onOpen = { doc -> route = Routes.doc(doc.id) },
                         onTrash = { route = Routes.TRASH },
                         onAbout = { route = Routes.ABOUT },

@@ -85,6 +85,8 @@ These are the parts of those apps that ScanWright removes on purpose:
   and their text copied. Still no internet access.
 - **0.2.1:** a backup file with every scan, saved and restored through Android's file picker; restoring never deletes
   anything. No change to permissions.
+- **0.3.0:** folders, in a row above the scans; adding pages to a saved scan, moving them by dragging, and taking them out.
+  No change to permissions.
 - **Not yet, still to come:** the page's outline shown live in the camera before the photo is taken (both apps do
-  this), automatic capture when the page is steady, camera modes for ID cards, books, whiteboards and QR codes, folders,
-  importing PDF files, reordering pages, adding pages to a saved scan, and text recognition in more languages.
+  this), automatic capture when the page is steady, camera modes for ID cards, books, whiteboards and QR codes,
+  importing PDF files, and text recognition in more languages.

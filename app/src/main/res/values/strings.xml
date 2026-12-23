@@ -146,6 +146,38 @@
     <string name="copy_text">Copy text</string>
     <string name="text_copied">Text copied</string>
 
+    <!-- Folders -->
+    <string name="all_scans">All</string>
+    <string name="new_folder">New folder</string>
+    <string name="folder_name">Folder name</string>
+    <string name="folder_exists">You already have a folder with this name</string>
+    <string name="folder_options">Folder options</string>
+    <string name="rename_folder">Rename folder</string>
+    <string name="delete_folder">Delete folder</string>
+    <string name="delete_folder_title">Delete “%1$s”?</string>
+    <string name="delete_folder_body">Only the folder goes. The scans in it are kept, and you find them under All.</string>
+    <string name="move_to_folder">Move to folder</string>
+    <string name="no_folder">No folder</string>
+    <!-- Above the scans in a folder: "Bills (3)". -->
+    <string name="folder_count">%1$s (%2$d)</string>
+    <string name="empty_folder_title">No scans in this folder</string>
+    <string name="empty_folder_body">Tap the camera button to scan into it, or move scans in from All.</string>
+
+    <!-- Pages of a saved scan -->
+    <string name="add_pages">Add pages</string>
+    <string name="add_with_camera">Scan more pages</string>
+    <string name="add_photos">Add photos</string>
+    <string name="add_to_scan">Add</string>
+    <string name="arrange_pages">Arrange pages</string>
+    <string name="arrange_hint">Touch and hold a page, then drag it to move it. Tap × to take a page out.</string>
+    <string name="arrange_failed">Couldn’t save the pages. Try again.</string>
+    <string name="take_page_out">Take page %1$d out</string>
+    <string name="move_earlier">Move earlier</string>
+    <string name="move_later">Move later</string>
+    <string name="leave_pages_title">Leave without saving?</string>
+    <string name="leave_pages_body">The scan keeps its pages as they were.</string>
+    <string name="keep_arranging">Keep arranging</string>
+
     <!-- Backup -->
     <string name="back_up">Back up</string>
     <string name="restore_from_backup">Restore from backup</string>
@@ -167,7 +199,7 @@
     <!-- "This backup from Dec 22, 2026 has 42 scans." -->
     <string name="restore_contents_dated">This backup from %1$s has %2$s.</string>
     <string name="restore_contents">This backup has %1$s.</string>
-    <string name="restore_explain">They are added to the scans on this phone. Scans you already have aren’t added twice, and nothing is deleted.</string>
+    <string name="restore_explain">They are added to the scans on this phone. Scans you already have aren’t added twice, and nothing is deleted. If a scan’s pages have changed since, the backup’s version is added next to it.</string>
     <plurals name="restore_done">
         <item quantity="one">%1$d scan restored. Already on this phone: %2$d.</item>
         <item quantity="other">%1$d scans restored. Already on this phone: %2$d.</item>

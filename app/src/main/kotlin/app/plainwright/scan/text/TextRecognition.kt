@@ -2,11 +2,13 @@ package app.plainwright.scan.text
 
 import android.content.Context
 import android.os.Process
+import app.plainwright.scan.data.DocumentDao
 import app.plainwright.scan.data.PageStore
 import app.plainwright.scan.data.PageText
 import app.plainwright.scan.data.PageTextDao
 import app.plainwright.scan.image.Images
 import app.plainwright.scan.model.SearchText
+import app.plainwright.scan.model.pageNumbers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +27,7 @@ import java.util.concurrent.Executors
  */
 class TextRecognition(
     private val context: Context,
+    private val documents: DocumentDao,
     private val texts: PageTextDao,
     private val store: PageStore,
 ) {
@@ -62,7 +65,10 @@ class TextRecognition(
     }
 
     private suspend fun readUnreadPages() {
-        val todo = texts.progress().filter { it.readCount < it.pageCount }
+        val read = texts.readPages().mapTo(HashSet()) { it.documentId to it.page }
+        // Newest first, and those in the Trash last.
+        val todo = documents.all().sortedBy { it.deletedAt != null }
+            .flatMap { doc -> doc.pageNumbers.filter { (doc.id to it) !in read }.map { doc.id to it } }
         if (todo.isEmpty()) return
         val reader = TextReader(context)
         try {
@@ -75,12 +81,7 @@ class TextRecognition(
             return
         }
         try {
-            for (doc in todo) {
-                val done = texts.readPages(doc.documentId).toSet()
-                for (number in 1..doc.pageCount) {
-                    if (number !in done) readPage(reader, doc.documentId, number)
-                }
-            }
+            for ((id, number) in todo) readPage(reader, id, number)
         } finally {
             reader.close()
         }
@@ -111,6 +112,8 @@ class TextRecognition(
             if (words != null && words.words.isNotEmpty() && folder.isDirectory) {
                 store.words(id, number).writeText(words.encode())
             }
+            // Deleted from the scan while it was being read: its text must not turn up in a search.
+            if (documents.get(id)?.pageNumbers?.contains(number) != true) return
             val text = words?.text().orEmpty()
             texts.upsert(PageText(id, number, text, SearchText.fold(text)))
         } catch (e: CancellationException) {

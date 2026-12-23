@@ -1,0 +1,3 @@
+Folders: keep scans in folders, and search across all of them.
+Pages: add pages to a scan you already saved, drag them into order, or take them out.
+Backups hold both. No ads, no account, no internet access.

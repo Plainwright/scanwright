@@ -97,6 +97,7 @@ fun ReviewScreen(
     val saved by vm.saved.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val current by vm.current.collectAsStateWithLifecycle()
+    val target by vm.target.collectAsStateWithLifecycle()
     var step by rememberSaveable { mutableStateOf(Step.CORNERS) }
     var askDiscard by rememberSaveable { mutableStateOf(false) }
 
@@ -162,7 +163,7 @@ fun ReviewScreen(
                             enabled = !saving && pending == 0,
                             onClick = { vm.save() },
                             modifier = Modifier.padding(end = 8.dp),
-                        ) { Text(stringResource(R.string.save)) }
+                        ) { Text(stringResource(if (target != null) R.string.add_to_scan else R.string.save)) }
                     }
                 },
             )

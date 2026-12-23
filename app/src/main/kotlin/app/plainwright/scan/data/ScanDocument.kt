@@ -15,7 +15,7 @@ import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 /**
- * One scanned document. Its pages are JPEG files kept by [PageStore], numbered 1 to [pageCount];
+ * One scanned document. Its pages are JPEG files kept by [PageStore], [pageCount] of them in the order of [pageOrder];
  * the database only holds what the lists need.
  */
 @Entity(tableName = "documents", indices = [Index("deletedAt")])
@@ -27,6 +27,12 @@ data class ScanDocument(
     val updatedAt: Long,
     /** When the scan went to the Trash, or null for a normal scan. */
     val deletedAt: Long? = null,
+    /** The [Folder] it is in, or null for none. Moving a scan doesn't change [updatedAt]. Added in database version 3. */
+    val folderId: String? = null,
+    /** The order of its page files, such as "2,1,4"; see [app.plainwright.scan.model.PageOrder]. Added in version 3. */
+    val pageOrder: String? = null,
+    /** When pages were last added, moved or deleted, or null if they are as first saved. Added in version 3. */
+    val pagesUpdatedAt: Long? = null,
 )
 
 /**
@@ -40,7 +46,7 @@ data class ScanDocument(
 )
 data class PageText(
     val documentId: String,
-    /** Counted from 1, like the page files. */
+    /** The number of the page's file, which stays the same when pages move. */
     val page: Int,
     /** Line by line, as on the page. */
     val text: String,
@@ -93,6 +99,32 @@ interface DocumentDao {
     /** Their read text goes with them (the page_texts rows cascade). */
     @Query("DELETE FROM documents WHERE id IN (:ids) AND deletedAt IS NOT NULL")
     suspend fun deleteForever(ids: List<String>)
+
+    /** Pages were added, moved or deleted: the scan has [count] now, in [order] (see PageOrder). */
+    @Query("UPDATE documents SET pageCount = :count, pageOrder = :order, updatedAt = :at, pagesUpdatedAt = :at WHERE id = :id")
+    suspend fun setPages(id: String, count: Int, order: String?, at: Long)
+
+    @Query("SELECT * FROM folders")
+    fun observeFolders(): Flow<List<Folder>>
+
+    @Query("SELECT * FROM folders")
+    suspend fun folders(): List<Folder>
+
+    @Upsert
+    suspend fun upsertFolders(folders: List<Folder>)
+
+    @Query("UPDATE folders SET name = :name, updatedAt = :at WHERE id = :id")
+    suspend fun renameFolder(id: String, name: String, at: Long)
+
+    @Query("DELETE FROM folders WHERE id = :id")
+    suspend fun deleteFolder(id: String)
+
+    /** Takes every scan, trashed ones too, out of folder [id]. */
+    @Query("UPDATE documents SET folderId = NULL WHERE folderId = :id")
+    suspend fun emptyFolder(id: String)
+
+    @Query("UPDATE documents SET folderId = :folderId WHERE id = :id")
+    suspend fun setFolder(id: String, folderId: String?)
 }
 
 @Dao
@@ -103,16 +135,12 @@ interface PageTextDao {
     @Query("SELECT * FROM page_texts WHERE documentId = :id ORDER BY page")
     suspend fun forDocument(id: String): List<PageText>
 
-    /** Every scan with how many of its pages have been read: newest first, and those in the Trash last. */
-    @Query(
-        "SELECT d.id AS documentId, d.pageCount AS pageCount, COUNT(t.page) AS readCount FROM documents d " +
-            "LEFT JOIN page_texts t ON t.documentId = d.id GROUP BY d.id " +
-            "ORDER BY d.deletedAt IS NOT NULL, d.createdAt DESC"
-    )
-    suspend fun progress(): List<ReadProgress>
+    /** Every page read so far, of every scan. */
+    @Query("SELECT documentId, page FROM page_texts")
+    suspend fun readPages(): List<ReadPage>
 
-    @Query("SELECT page FROM page_texts WHERE documentId = :id")
-    suspend fun readPages(id: String): List<Int>
+    @Query("DELETE FROM page_texts WHERE documentId = :id AND page = :page")
+    suspend fun delete(id: String, page: Int)
 
     @Upsert
     suspend fun upsert(text: PageText)
@@ -125,15 +153,16 @@ interface PageTextDao {
     fun observeMatches(pattern: String): Flow<List<TextMatch>>
 }
 
-data class ReadProgress(val documentId: String, val pageCount: Int, val readCount: Int)
+data class ReadPage(val documentId: String, val page: Int)
 
 /** The list of scans and the text read on their pages, stored only on this phone. */
 @Database(
-    entities = [ScanDocument::class, PageText::class],
-    version = 2,
+    entities = [ScanDocument::class, PageText::class, Folder::class],
+    version = 3,
     exportSchema = true,
     // 2: the text read on each page (ScanWright 0.2.0). Scans made before are read the next time the app opens.
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    // 3: folders, and the order of a scan's pages (ScanWright 0.3.0).
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class ScanDatabase : RoomDatabase() {
     abstract fun documents(): DocumentDao

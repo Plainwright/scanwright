@@ -7,12 +7,15 @@ import android.util.LruCache
 import androidx.camera.core.ImageProxy
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import app.plainwright.scan.ScanWrightApp
 import app.plainwright.scan.data.ScanDocument
 import app.plainwright.scan.image.Images
 import app.plainwright.scan.model.Naming
 import app.plainwright.scan.model.PageFilter
+import app.plainwright.scan.model.PageOrder
 import app.plainwright.scan.model.Quad
+import app.plainwright.scan.model.pageNumbers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -125,6 +128,19 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // Photos left over from a scan that was never saved (the app was closed) are of no use now.
         viewModelScope.launch(Dispatchers.IO) { store.clearSession() }
+    }
+
+    /** The saved scan the pages are added to, or null for a new scan. */
+    private val _target = MutableStateFlow<String?>(null)
+    val target: StateFlow<String?> = _target.asStateFlow()
+
+    /** The folder a new scan goes into, or null. */
+    private var folder: String? = null
+
+    /** Says where the pages go when they are saved: into the saved scan [target], or a new one in [folder]. */
+    fun saveInto(target: String?, folder: String? = null) {
+        _target.value = target
+        this.folder = folder
     }
 
     fun startRetake(index: Int?) {
@@ -280,37 +296,58 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Saves every page full size as a new document. When it is done, [saved] holds its id, or [saveFailed]
-     * turns true. The scan in progress stays until [discard], so the screen can move on first.
+     * Saves every page full size as a new document, or adds them to the end of the one in [target]. When it is done,
+     * [saved] holds its id, or [saveFailed] turns true. The scan in progress stays until [discard], so the screen can move on first.
      */
     fun save() {
         val pages = _pages.value
         if (pages.isEmpty() || _saving.value) return
         _saving.value = true
-        val id = UUID.randomUUID().toString()
+        val into = _target.value
+        val inFolder = folder
         viewModelScope.launch {
+            // Deleted meanwhile, or in the Trash: then the pages become a scan of their own rather than vanish with it.
+            val old = into?.let { dao.get(it) }?.takeIf { it.deletedAt == null }
+            val id = old?.id ?: UUID.randomUUID().toString()
+            val first = if (old == null) 1 else store.nextNumber(old)
+            // Once the pages are part of a scan they stay, whatever happens after: closing ScanWright in that very
+            // moment also ends up in the catch below.
+            var stored = false
+            fun undo() {
+                if (stored) return
+                if (old == null) store.delete(id) else pages.indices.forEach { store.deletePage(id, first + it) }
+            }
             try {
                 withContext(oneAtATime) {
                     pages.forEachIndexed { i, page ->
                         val photo = Images.decodeFile(page.file, Images.MAX_SIDE) ?: error("Missing page")
                         val done = Images.finish(photo, page.quad, page.filter)
                         photo.recycle()
-                        Images.saveJpeg(done, store.page(id, i + 1))
-                        if (i == 0) Images.saveJpeg(Images.scaleDown(done, Images.THUMB_SIDE), store.thumbnail(id), quality = 80)
+                        Images.saveJpeg(done, store.page(id, first + i))
+                        if (i == 0 && old == null) Images.saveJpeg(Images.scaleDown(done, Images.THUMB_SIDE), store.thumbnail(id), quality = 80)
                         done.recycle()
                     }
                     val now = System.currentTimeMillis()
-                    val name = Naming.newScanName(now, dao.allNames())
-                    dao.upsert(ScanDocument(id, name, pages.size, createdAt = now, updatedAt = now))
+                    if (old == null) {
+                        val name = Naming.newScanName(now, dao.allNames())
+                        dao.upsert(ScanDocument(id, name, pages.size, createdAt = now, updatedAt = now, folderId = inFolder))
+                    } else {
+                        // The files are all there; one write makes them part of the scan.
+                        sw.database.withTransaction {
+                            val order = (dao.get(id) ?: error("The scan is gone")).pageNumbers + pages.indices.map { first + it }
+                            dao.setPages(id, order.size, PageOrder.encode(order), now)
+                        }
+                    }
+                    stored = true
                 }
                 // Read the new pages' text in the background, so the scan can be found by it.
                 sw.textRecognition.catchUp()
                 _saved.value = id
             } catch (e: CancellationException) {
-                store.delete(id)
+                undo()
                 throw e
             } catch (_: Throwable) {
-                store.delete(id)
+                undo()
                 _saveFailed.value = true
             } finally {
                 _saving.value = false

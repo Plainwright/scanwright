@@ -6,7 +6,8 @@ What it does:
 * Four filters: Original, Enhanced, Grayscale, and Black and white
 * Reads the text on your pages, on the device, so you can search your scans by what's on them and copy their text
 * PDFs carry the text too, so you can search them and select their text in any PDF viewer
-* Search and sort your scans, in a grid or a list
+* Folders, and search and sort, in a grid or a list
+* Add pages to a saved scan, drag them into order or take them out
 * Share one or several scans as PDF or JPG, or save a PDF to a folder you choose
 * A Trash that keeps deleted scans for 30 days
 * Back up every scan to one file you keep, and restore it on any phone
