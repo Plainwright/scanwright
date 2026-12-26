@@ -22,18 +22,21 @@ android {
         minSdk = 28 // Android 9
         targetSdk = 36 // Android 16
         // Raise versionCode by 1 for every release; versionName follows CHANGELOG.md.
-        versionCode = 11
-        versionName = "0.4.0"
+        versionCode = 12
+        versionName = "0.5.0"
 
-        // Text recognition's native code is built for each kind of processor. Phones are ARM, and x86_64 covers
-        // Chromebooks and emulators. 32-bit x86, which hardly any device running Android 9 or newer uses, is left
-        // out to keep the APK small.
+        // Text recognition's native code is built for each kind of processor. Phones and tablets are ARM. The others, x86, are
+        // Chromebooks and emulators, nearly all of which run ARM apps too, so they are left out to keep the APK small.
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
     }
 
     packaging {
+        dex {
+            // Compressed in the APK: a download about half as big. The phone unpacks the code once, when it installs the app.
+            useLegacyPackaging = true
+        }
         jniLibs {
             // Keep the native libraries compressed in the APK: a much smaller download, unpacked once when installed.
             useLegacyPackaging = true

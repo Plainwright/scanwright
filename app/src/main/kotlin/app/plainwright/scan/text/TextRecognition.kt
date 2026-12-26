@@ -30,6 +30,7 @@ class TextRecognition(
     private val documents: DocumentDao,
     private val texts: PageTextDao,
     private val store: PageStore,
+    private val languages: TextLanguages,
 ) {
     private val thread = Executors.newSingleThreadExecutor { work ->
         Thread({
@@ -64,13 +65,21 @@ class TextRecognition(
         wake.trySend(Unit)
     }
 
+    /** Reads every page again, for example in a language chosen since. */
+    fun readAllAgain() {
+        scope.launch {
+            texts.deleteAll()
+            catchUp()
+        }
+    }
+
     private suspend fun readUnreadPages() {
         val read = texts.readPages().mapTo(HashSet()) { it.documentId to it.page }
         // Newest first, and those in the Trash last.
         val todo = documents.all().sortedBy { it.deletedAt != null }
             .flatMap { doc -> doc.pageNumbers.filter { (doc.id to it) !in read }.map { doc.id to it } }
         if (todo.isEmpty()) return
-        val reader = TextReader(context)
+        val reader = TextReader(context, languages.chosen.value)
         try {
             reader.start()
             _unavailable.value = false
@@ -111,6 +120,9 @@ class TextRecognition(
             val folder = store.folder(id)
             if (words != null && words.words.isNotEmpty() && folder.isDirectory) {
                 store.words(id, number).writeText(words.encode())
+            } else {
+                // Read again, and nothing found this time.
+                store.words(id, number).delete()
             }
             // Deleted from the scan while it was being read: its text must not turn up in a search.
             if (documents.get(id)?.pageNumbers?.contains(number) != true) return

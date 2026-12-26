@@ -58,6 +58,10 @@
     <string name="pdf_locked">That PDF is locked with a password, so ScanWright can\'t open it.</string>
     <string name="pdf_unreadable">ScanWright couldn\'t read that PDF. It may be damaged.</string>
     <string name="pdf_no_picker">This phone has no app to pick files with.</string>
+    <string name="mode_book">Book</string>
+    <string name="mode_whiteboard">Whiteboard</string>
+    <string name="book_hint">Phone sideways, both pages in the picture</string>
+    <string name="whiteboard_hint">The whole board in the picture</string>
     <string name="mode_id_card">ID card</string>
     <string name="mode_qr">QR code</string>
     <!-- The switch in the camera's top bar: ScanWright takes the picture by itself. -->
@@ -125,6 +129,7 @@
     <string name="filter_enhanced">Enhanced</string>
     <string name="filter_grayscale">Grayscale</string>
     <string name="filter_black_and_white">Black and white</string>
+    <string name="filter_whiteboard">Whiteboard</string>
     <string name="apply_to_all">Use %1$s on every page</string>
     <string name="saving">Saving…</string>
     <string name="save_failed_title">Couldn’t save the scan</string>
@@ -167,6 +172,21 @@
     <string name="text_reading">Still reading this page. Its text will show here in a moment.</string>
     <string name="text_none">No text found on this page.</string>
     <string name="text_unavailable">Text recognition couldn’t start on this phone, so this page hasn’t been read.</string>
+    <string name="done">Done</string>
+    <string name="text_languages">Text languages</string>
+    <!-- %1$d is how many can be on at once. -->
+    <string name="text_languages_body">The languages on your pages, up to %1$d. New scans are read in these.</string>
+    <string name="more_languages_body">There are over 100 more. Download a language\'s .traineddata file in your browser, then add it here. ScanWright itself never goes online.</string>
+    <string name="open_page">Open the page</string>
+    <string name="add_language">Add a file</string>
+    <!-- %1$s is a language, such as Amharic. -->
+    <string name="remove_language">Remove %1$s</string>
+    <string name="language_added">Language added</string>
+    <string name="language_already">That language is here already</string>
+    <string name="language_wrong_file">That isn\'t a language file ScanWright can use. Its name ends in .traineddata.</string>
+    <string name="language_failed">Couldn\'t add that file</string>
+    <string name="read_again">Read saved scans again</string>
+    <string name="reading_again">Reading your scans again. Search finds them as they\'re done.</string>
     <string name="copy_text">Copy text</string>
     <string name="text_copied">Text copied</string>
 

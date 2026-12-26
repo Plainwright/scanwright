@@ -53,6 +53,12 @@ class DocumentsViewModel(app: Application) : AndroidViewModel(app) {
     val store = sw.store
     val backups = sw.backups
 
+    /** The languages text is read in. */
+    val textLanguages = sw.textLanguages
+
+    /** Reads every saved page again, in the languages chosen now. */
+    fun readAllAgain() = sw.textRecognition.readAllAgain()
+
     private val settings = sw.settings
 
     private val _sort = MutableStateFlow(settings.sort)

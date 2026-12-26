@@ -10,6 +10,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.util.Size
+import android.view.OrientationEventListener
+import android.view.Surface as Screen
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.BackHandler
@@ -197,6 +199,27 @@ fun CameraScreen(
             .build()
     }
     LaunchedEffect(flash) { capture.flashMode = flash }
+    // Books and boards are wide, so the phone is held sideways for them, while the screen stays upright. The photo has to know.
+    val sideways = mode == CameraMode.BOOK || mode == CameraMode.WHITEBOARD
+    DisposableEffect(sideways) {
+        val listener = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(orientation: Int) {
+                // Unknown while the phone lies flat: it stays as it was last held.
+                if (orientation == ORIENTATION_UNKNOWN) return
+                capture.targetRotation = when (orientation) {
+                    in 45..134 -> Screen.ROTATION_270
+                    in 135..224 -> Screen.ROTATION_180
+                    in 225..314 -> Screen.ROTATION_90
+                    else -> Screen.ROTATION_0
+                }
+            }
+        }
+        if (sideways) listener.enable()
+        onDispose {
+            listener.disable()
+            capture.targetRotation = Screen.ROTATION_0
+        }
+    }
 
     /** Called on the main thread with the page each time the camera has looked for it. */
     val onPage = remember { mutableStateOf<(Quad?) -> Unit>({}) }
@@ -274,9 +297,9 @@ fun CameraScreen(
     BackHandler { leave() }
 
     fun shoot() {
-        // Single: straight to the corners after each photo. Batch: keep the camera open.
+        // Single: straight to the corners after each photo. Batch and Book: keep the camera open.
         val card = mode == CameraMode.ID_CARD
-        val goToReview = mode != CameraMode.BATCH
+        val goToReview = mode != CameraMode.BATCH && mode != CameraMode.BOOK
         steady.tookByHand(seen)
         wait = 0f
         if (goToReview) {
@@ -417,6 +440,8 @@ fun CameraScreen(
                 val hint = when (mode) {
                     CameraMode.ID_CARD -> stringResource(if (cardSide == 0) R.string.card_front else R.string.card_back)
                     CameraMode.QR -> stringResource(R.string.code_hint)
+                    CameraMode.BOOK -> stringResource(R.string.book_hint)
+                    CameraMode.WHITEBOARD -> stringResource(R.string.whiteboard_hint)
                     else -> if (looksForPage) stringResource(if (seen == null) R.string.auto_looking else R.string.auto_hold_still) else null
                 }
                 if (hint != null) {
@@ -606,7 +631,7 @@ private fun PagesButton(vm: ScanViewModel, last: DraftPage?, count: Int, onClick
     }
 }
 
-/** Single, Batch, ID card or QR code: a small switch just above the shutter. */
+/** Single, Batch, Book, Whiteboard, ID card or QR code: a small switch just above the shutter. */
 @Composable
 private fun ModeSwitch(mode: CameraMode, onChange: (CameraMode) -> Unit, modifier: Modifier = Modifier) {
     Surface(modifier = modifier, shape = CircleShape, color = Color.Black.copy(alpha = 0.55f), contentColor = Color.White) {
@@ -615,6 +640,8 @@ private fun ModeSwitch(mode: CameraMode, onChange: (CameraMode) -> Unit, modifie
             listOf(
                 CameraMode.SINGLE to R.string.single,
                 CameraMode.BATCH to R.string.batch,
+                CameraMode.BOOK to R.string.mode_book,
+                CameraMode.WHITEBOARD to R.string.mode_whiteboard,
                 CameraMode.ID_CARD to R.string.mode_id_card,
                 CameraMode.QR to R.string.mode_qr,
             ).forEach { (value, label) ->

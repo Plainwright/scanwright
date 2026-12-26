@@ -3,6 +3,30 @@
 Everything added, changed or removed in ScanWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.5.0] - 2026-12-26
+
+Books, whiteboards, and text in more languages.
+
+### Added
+- **Book**, a camera mode for open books: hold the phone sideways, and each photo becomes two pages, split at the fold. The corners
+  of both can still be moved. The camera stays open for the next two pages.
+- **Whiteboard**, a camera mode for boards: the board turns white, shadows and glow go, and the pens keep their colour. It is also a
+  filter, for any page in uneven light.
+- **Text languages**, in the ⋮ menu: read pages in up to three languages at once. English, German, French, Spanish, Italian,
+  Portuguese and Amharic come with the app, and it starts with English and your phone's own language. Any of Tesseract's more than
+  100 other languages can be added from a file you download in your browser. Read saved scans again reads the scans you have in
+  the new languages.
+- **Check for a new version**, in About Plainwright: opens this app's page on plainwright.app in your browser, where the newest
+  version and its download are. ScanWright itself still never goes online.
+- **Downloads for the other apps**, in the same place: each Plainwright app you can already get has a Download button.
+
+### Changed
+- The code in the APK is compressed now, and the parts for x86 processors, which only Chromebooks and emulators have, are left out.
+  With six more languages inside, the download is about 18 MB, up from 16 MB.
+
+### Permissions
+- Camera only, as in 0.4.0. Still no internet access.
+
 ## [0.4.0] - 2026-12-23
 
 The camera takes the picture by itself, puts both sides of a card on one page, and reads codes. And PDFs can come in.

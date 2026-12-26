@@ -11,8 +11,10 @@ import android.graphics.RectF
 import android.net.Uri
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
+import app.plainwright.scan.model.BookFold
 import app.plainwright.scan.model.CardSheet
 import app.plainwright.scan.model.Filters
+import app.plainwright.scan.model.Fold
 import app.plainwright.scan.model.PageFilter
 import app.plainwright.scan.model.PageFinder
 import app.plainwright.scan.model.Quad
@@ -115,6 +117,19 @@ object Images {
         if (small !== photo) small.recycle()
         return PageFinder.find(pixels, w, h)
     }
+
+    /** Where the fold is between the two pages of an open book in [photo], whose corners are [book]. */
+    fun findFold(photo: Bitmap, book: Quad): Fold {
+        val small = straighten(photo, book, FOLD_SIDE).let { scaleDown(it, FOLD_SIDE) }
+        val w = small.width
+        val h = small.height
+        val pixels = IntArray(w * h)
+        small.getPixels(pixels, 0, w, 0, 0, w, h)
+        small.recycle()
+        return BookFold.find(IntArray(w * h) { Filters.luma(pixels[it]) }, w, h)
+    }
+
+    private const val FOLD_SIDE = 800
 
     /** The front and the back of a card on one white page; see [CardSheet]. */
     fun cardSheet(front: Bitmap, back: Bitmap): Bitmap {
