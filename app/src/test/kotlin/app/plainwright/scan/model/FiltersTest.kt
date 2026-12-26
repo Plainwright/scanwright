@@ -70,7 +70,7 @@ class FiltersTest {
     @Test
     fun filtersAreListedInTheOrderTheRowShowsThem() {
         assertEquals(
-            listOf(PageFilter.ORIGINAL, PageFilter.ENHANCED, PageFilter.GRAYSCALE, PageFilter.BLACK_AND_WHITE),
+            listOf(PageFilter.ORIGINAL, PageFilter.ENHANCED, PageFilter.GRAYSCALE, PageFilter.BLACK_AND_WHITE, PageFilter.WHITEBOARD),
             PageFilter.entries,
         )
     }
@@ -96,5 +96,37 @@ class FiltersTest {
         val before = pixels.copyOf()
         Filters.apply(PageFilter.ENHANCED, pixels, 8, 8)
         assertArrayEquals(before, pixels)
+    }
+
+    @Test
+    fun aWhiteboardTurnsWhiteAndItsPensKeepTheirColour() {
+        val w = 480
+        val h = 320
+        // Yellowish light from the left that falls off to less than half, with a red line, a blue one and a black block.
+        fun shade(x: Int) = 1f - 0.55f * x / w
+        fun lit(r: Int, g: Int, b: Int, x: Int): Int {
+            val s = shade(x)
+            return (0xFF shl 24) or ((r * s).toInt() shl 16) or ((g * s * 0.97f).toInt() shl 8) or (b * s * 0.88f).toInt()
+        }
+        val pixels = IntArray(w * h) { i ->
+            val x = i % w
+            val y = i / w
+            when {
+                y in 60..64 -> lit(200, 60, 60, x)
+                y in 120..124 -> lit(50, 80, 190, x)
+                y in 200..240 && x in 200..260 -> lit(40, 40, 40, x)
+                else -> lit(230, 230, 230, x)
+            }
+        }
+        Filters.whiteboard(pixels, w, h)
+        fun rgb(x: Int, y: Int) = pixels[y * w + x].let { listOf(it shr 16 and 0xFF, it shr 8 and 0xFF, it and 0xFF) }
+        for (x in listOf(5, 150, 300, 474)) {
+            assertTrue("empty at $x: ${rgb(x, 30)}", rgb(x, 30).all { it >= 250 })
+            val (r, g, b) = rgb(x, 62)
+            assertTrue("red at $x: ${rgb(x, 62)}", r > 180 && g < 60 && b < 60)
+            val (r2, _, b2) = rgb(x, 122)
+            assertTrue("blue at $x: ${rgb(x, 122)}", b2 > 150 && r2 < 40)
+        }
+        assertTrue("block: ${rgb(230, 220)}", rgb(230, 220).all { it < 40 })
     }
 }

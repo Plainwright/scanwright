@@ -5,9 +5,11 @@ What it does:
 * Finds the page's edges by itself; drag the four corners to fix them
 * Auto: takes the picture by itself once the page is still
 * Both sides of an ID card on one page
+* Open books, split into two pages, and whiteboards
 * Reads QR codes and barcodes
-* Four filters: Original, Enhanced, Grayscale, and Black and white
+* Five filters: Original, Enhanced, Grayscale, Black and white, and Whiteboard
 * Reads the text on your pages, on the device, so you can search your scans by what's on them and copy their text
+* English, German, French, Spanish, Italian, Portuguese and Amharic come with the app, and you can add more
 * PDFs carry the text too, so you can search them and select their text in any PDF viewer
 * Import PDFs as scans
 * Folders, and search and sort, in a grid or a list

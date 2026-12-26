@@ -13,6 +13,7 @@ import androidx.room.withTransaction
 import app.plainwright.scan.ScanWrightApp
 import app.plainwright.scan.data.ScanDocument
 import app.plainwright.scan.image.Images
+import app.plainwright.scan.model.BookFold
 import app.plainwright.scan.model.CameraMode
 import app.plainwright.scan.model.CardSheet
 import app.plainwright.scan.model.Naming
@@ -20,6 +21,7 @@ import app.plainwright.scan.model.PageFilter
 import app.plainwright.scan.model.PageOrder
 import app.plainwright.scan.model.Quad
 import app.plainwright.scan.model.pageNumbers
+import app.plainwright.scan.model.straightenedSize
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -184,12 +186,18 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     fun addCapture(image: ImageProxy) {
         val replace = _retakeIndex.value
         _retakeIndex.value = null
+        // Taking one page again is one ordinary photo, whatever the camera was for.
+        val taking = if (replace != null) CameraMode.SINGLE else _mode.value
         _pending.update { it + 1 }
         viewModelScope.launch(oneAtATime) {
             try {
                 val bitmap = image.use { Images.rotate(it.toBitmap(), it.imageInfo.rotationDegrees) }
                 val photo = Images.scaleDown(bitmap, Images.MAX_SIDE)
-                addBitmap(photo, startCorners(photo), replace)
+                when (taking) {
+                    CameraMode.BOOK -> addBook(photo)
+                    CameraMode.WHITEBOARD -> addBitmap(photo, startCorners(photo), null, PageFilter.WHITEBOARD)
+                    else -> addBitmap(photo, startCorners(photo), replace)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
@@ -198,6 +206,27 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
                 _pending.update { it - 1 }
             }
         }
+    }
+
+    /**
+     * A photo of an open book, as two pages: the left one and the right one. Both keep the whole photo, so the corners of each
+     * can still be moved over the fold.
+     */
+    private fun addBook(taken: Bitmap) {
+        var photo = taken
+        var book = startCorners(photo)
+        var size = straightenedSize(book, photo.width, photo.height)
+        // Taller than wide: the phone lay flat and didn't know it was held sideways.
+        if (size.height > size.width * 1.1f && book != Quad.Full || book == Quad.Full && photo.height > photo.width) {
+            photo = Images.rotate(photo, 90)
+            book = book.rotatedClockwise()
+            size = straightenedSize(book, photo.width, photo.height)
+        }
+        // About as wide as high is one page, not two: then look for the fold in the whole photo.
+        if (size.width < size.height * 1.1f) book = Quad.Full
+        val (left, right) = BookFold.split(book, Images.findFold(photo, book))
+        addBitmap(photo.copy(Bitmap.Config.ARGB_8888, false), left, null)
+        addBitmap(photo, right, null)
     }
 
     private var cardFront: Bitmap? = null
@@ -345,12 +374,12 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     /** Where the corners start on a new photo: on the page if it can be found, else the whole photo. */
     private fun startCorners(photo: Bitmap): Quad = runCatching { Images.findPage(photo) }.getOrNull() ?: Quad.Full
 
-    private fun addBitmap(bitmap: Bitmap, quad: Quad, replace: Int?) {
+    private fun addBitmap(bitmap: Bitmap, quad: Quad, replace: Int?, filter: PageFilter = PageFilter.ORIGINAL) {
         val id = UUID.randomUUID().toString()
         val file = store.newSessionFile("$id.jpg")
         Images.saveJpeg(bitmap, file, quality = 92)
         bitmap.recycle()
-        val page = DraftPage(id, file, quad)
+        val page = DraftPage(id, file, quad, filter)
         var shown: Int? = null
         _pages.update { list ->
             if (replace != null && replace in list.indices) {

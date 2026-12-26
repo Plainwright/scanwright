@@ -1,0 +1,5 @@
+New in 0.5.0:
+* Book: one photo of an open book becomes two pages
+* Whiteboard: a clean white board, with the pens in colour
+* Reads text in seven languages, and you can add more
+* Check for a new version, in About

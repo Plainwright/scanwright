@@ -68,6 +68,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
@@ -149,6 +150,7 @@ fun HomeScreen(
     var focusSearch by remember { mutableStateOf(false) }
     var preparingShare by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var languages by rememberSaveable { mutableStateOf(false) }
     var showSort by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var sharing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -332,6 +334,14 @@ fun HomeScreen(
                                                 arrayOf(Backup.MIME_TYPE, "application/x-zip-compressed", "application/octet-stream"),
                                             )
                                         }
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.text_languages)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null) },
+                                    onClick = {
+                                        menuOpen = false
+                                        languages = true
                                     },
                                 )
                                 DropdownMenuItem(
@@ -572,6 +582,7 @@ fun HomeScreen(
     // Making a PDF of many pages takes a moment; without this, it looks as if the tap did nothing.
     if (preparingShare) BusyDialog(stringResource(R.string.preparing_share))
 
+    if (languages) LanguagesDialog(vm.textLanguages, onReadAgain = vm::readAllAgain, onDismiss = { languages = false })
     pendingRestore?.let { RestoreDialog(it.contents, onRestore = vm.backups::restore, onCancel = vm.backups::cancelRestore) }
     backupWork?.let { BackupBusyDialog(it) }
 }

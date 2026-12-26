@@ -9,20 +9,20 @@ import java.io.Closeable
 import java.io.File
 
 /**
- * Reads the words on a page picture with Tesseract, entirely on the phone. The English model ships inside the app
- * (assets/tessdata) and is copied to the app's own storage the first time, because Tesseract reads it from a file.
- * Nothing is ever downloaded. Not thread-safe: use one reader on one thread, and [close] it when done.
+ * Reads the words on a page picture with Tesseract, entirely on the phone, in one or more [languages]. The models that ship
+ * inside the app (assets/tessdata) are copied to the app's own storage the first time they are used, because Tesseract reads
+ * them from a file; [TextLanguages] puts added ones there too. Nothing is ever downloaded. Not thread-safe: use one reader on one thread, and [close] it when done.
  */
-class TextReader(context: Context) : Closeable {
+class TextReader(context: Context, private val languages: List<String>) : Closeable {
     private val assets = context.assets
     private val dataDir = context.filesDir
     private var api: TessBaseAPI? = null
 
     /** Starts Tesseract. Throws if it can't, for example if the model can't be copied for lack of space. */
     private fun api(): TessBaseAPI = api ?: run {
-        prepareModel()
+        languages.forEach(::prepareModel)
         val tess = TessBaseAPI()
-        if (!tess.init(dataDir.absolutePath, LANGUAGE, TessBaseAPI.OEM_LSTM_ONLY)) {
+        if (!tess.init(dataDir.absolutePath, languages.joinToString("+"), TessBaseAPI.OEM_LSTM_ONLY)) {
             tess.recycle()
             error("Tesseract couldn't start")
         }
@@ -30,20 +30,21 @@ class TextReader(context: Context) : Closeable {
         tess.also { api = it }
     }
 
-    /** Copies the bundled model to `files/tessdata/` unless this version of it is already there. */
-    private fun prepareModel() {
+    /** Copies a bundled model to `files/tessdata/` unless this version of it is already there. An added one is there. */
+    private fun prepareModel(language: String) {
+        if ("$language.traineddata" !in assets.list("tessdata").orEmpty()) return
         val folder = File(dataDir, "tessdata")
-        val model = File(folder, "$LANGUAGE.traineddata")
-        val stamp = File(folder, "$LANGUAGE.version")
-        if (model.isFile && stamp.isFile && stamp.readText() == MODEL_VERSION) return
+        val model = File(folder, "$language.traineddata")
+        val stamp = File(folder, "$language.version")
+        if (model.isFile && stamp.isFile && stamp.readText() == "$MODEL_VERSION $language") return
         folder.mkdirs()
-        val partial = File(folder, "$LANGUAGE.traineddata.part")
-        assets.open("tessdata/$LANGUAGE.traineddata").use { input -> partial.outputStream().use { input.copyTo(it) } }
+        val partial = File(folder, "$language.traineddata.part")
+        assets.open("tessdata/$language.traineddata").use { input -> partial.outputStream().use { input.copyTo(it) } }
         if (!partial.renameTo(model)) {
             model.delete()
             check(partial.renameTo(model)) { "Couldn't keep the text model" }
         }
-        stamp.writeText(MODEL_VERSION)
+        stamp.writeText("$MODEL_VERSION $language")
     }
 
     /** Starts Tesseract now rather than on the first [read]. Throws if it can't, so nothing is marked as read. */
@@ -91,10 +92,8 @@ class TextReader(context: Context) : Closeable {
     }
 
     companion object {
-        const val LANGUAGE = "eng"
-
-        /** Which model is bundled. Change it whenever assets/tessdata changes, so phones copy the new one. */
-        const val MODEL_VERSION = "tessdata_fast 4.1.0 eng"
+        /** Which models are bundled. Change it whenever a file in assets/tessdata changes, so phones copy the new one. */
+        const val MODEL_VERSION = "tessdata_fast 4.1.0"
 
         /** Words Tesseract is less sure of than this (out of 100) are mostly specks, lines and pictures. */
         private const val MIN_CONFIDENCE = 25f

@@ -142,6 +142,10 @@ interface PageTextDao {
     @Query("DELETE FROM page_texts WHERE documentId = :id AND page = :page")
     suspend fun delete(id: String, page: Int)
 
+    /** Forgets the text of every page, so all of them are read again. */
+    @Query("DELETE FROM page_texts")
+    suspend fun deleteAll()
+
     @Upsert
     suspend fun upsert(text: PageText)
 

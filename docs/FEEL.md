@@ -89,4 +89,5 @@ These are the parts of those apps that ScanWright removes on purpose:
   No change to permissions.
 - **0.4.0:** Auto in the camera, which outlines the page live and takes it once it is still; ID card and QR code next to Single and
   Batch; and importing PDFs. No change to permissions.
-- **Not yet, still to come:** camera modes for books and whiteboards, and text recognition in more languages.
+- **0.5.0:** Book and Whiteboard next to the other camera modes, a Whiteboard filter, and text recognition in seven languages, with
+  more from a file. No change to permissions.

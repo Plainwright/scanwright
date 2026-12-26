@@ -27,6 +27,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(AUTO, false)
         set(value) = prefs.edit { putBoolean(AUTO, value) }
 
+    /** The languages text is read in, as Tesseract calls them, or null until some are chosen. */
+    var languages: List<String>?
+        get() = prefs.getString(LANGUAGES, null)?.split('+')?.filter { it.isNotEmpty() }
+        set(value) = prefs.edit { putString(LANGUAGES, value?.joinToString("+")) }
+
     /** Grid lines over the camera picture, to help keep the page straight. */
     var grid: Boolean
         get() = prefs.getBoolean(GRID, false)
@@ -45,6 +50,7 @@ class Settings(context: Context) {
         const val VIEW = "view"
         const val BATCH = "batch"
         const val AUTO = "auto"
+        const val LANGUAGES = "languages"
         const val GRID = "grid"
         const val SOUND = "sound"
     }

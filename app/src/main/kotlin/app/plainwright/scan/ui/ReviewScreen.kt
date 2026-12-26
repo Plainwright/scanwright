@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -241,7 +243,8 @@ fun ReviewScreen(
                     }
                 } else {
                     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 8.dp)) {
-                        Row(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 8.dp)) {
+                        // The last one peeks in on a narrow phone, so it is plain that the row scrolls.
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal = 8.dp)) {
                             PageFilter.entries.forEach { f ->
                                 FilterTile(
                                     vm,
@@ -249,7 +252,7 @@ fun ReviewScreen(
                                     f,
                                     chosen = page.filter == f,
                                     onClick = { vm.setFilter(index, f) },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.width(84.dp),
                                 )
                             }
                         }
@@ -294,6 +297,7 @@ fun filterName(filter: PageFilter): Int = when (filter) {
     PageFilter.ENHANCED -> R.string.filter_enhanced
     PageFilter.GRAYSCALE -> R.string.filter_grayscale
     PageFilter.BLACK_AND_WHITE -> R.string.filter_black_and_white
+    PageFilter.WHITEBOARD -> R.string.filter_whiteboard
 }
 
 /**
